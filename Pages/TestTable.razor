@@ -1,0 +1,51 @@
+﻿@page "/test"
+
+<MudButton Class="mb-5" @onclick="OpenDialog" Variant="Variant.Filled" Color="Color.Primary">
+    Open Dialog
+</MudButton>
+
+<MudTable Items="items" Striped="true" RowsPerPage="8">
+    <HeaderContent>
+        <MudTh>col 1</MudTh>
+        <MudTh>col 2</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.int1</MudTd>
+        <MudTd>@context.int2</MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="@(new int[] { 8, 25, 50, 100})"/>
+    </PagerContent>
+</MudTable>
+
+<MudDialog @bind-IsVisible="dialogVisible">
+    <DialogContent>
+        <MudText>I am a dialog</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HideDialog" Class="px-10">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    class MyItem
+    {
+        public int int1 { get; set; }
+        public int int2 { get; set; }
+    }
+
+    List<MyItem> items;
+
+    protected override void OnInitialized()
+    {
+        items = new();
+        for(int i = 1; i <= 100; i++)
+        {
+            items.Add(new(){int1=i, int2=i});
+        }
+    }
+
+    bool dialogVisible;
+    private void OpenDialog() => dialogVisible = true;
+    void HideDialog() => dialogVisible = false;
+}

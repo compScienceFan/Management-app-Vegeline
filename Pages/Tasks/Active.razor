@@ -1,0 +1,320 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Tasks.Active)]
+
+@inject TaskServiceImpl TaskService
+@inject IDialogService DialogService
+
+@implements IAsyncDisposable
+
+@attribute [Authorize(Roles = "User")]
+@attribute [Authorize(Roles = "Admin")]
+
+@using System.Threading;
+@using ApexCharts;
+@*Both libraries have Color Struct. We need to set explicit naming, so they are not ambiguous*@
+@using Color = MudBlazor.Color;
+
+<Component_MyPageLoader PageLoaded="@tasksLoaded" LoadingText="Poteka nalaganje aktivnih opravil"
+                        ShowToolbarWithRefreshButton="false">
+    <PageContent>
+        <Component_MyTable @ref="tableRef" Items="runningTasks" Filter="FilterFunc"
+                           Title="Aktivna opravila">
+            <HeaderContent>
+                <MudTh>Akcija</MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<RunningTask, object>(x => x.Task.ModuleName)">Ime</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<RunningTask, object>(x => x.Task.Started)" InitialDirection="SortDirection.Descending">Zagon</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<RunningTask, object>(x => x.Task.ProgressMessage)">Sporočilo</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<RunningTask, object>(x => x.Task.ProgressCount)">Napredek</MudTableSortLabel></MudTh>
+                <MudTh>Uporabnik</MudTh>
+                <MudTh>Podrobnosti</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Akcija">
+                    <MudTooltip Text="Prekini opravilo">
+                        <MudIconButton Icon="@Icons.Filled.Cancel" Color="Color.Error" OnClick="@(async () => await TerminateTaskAsync(context.Task.TaskId))"></MudIconButton>
+                    </MudTooltip>
+                </MudTd>
+                <MudTd DataLabel="Ime">@context.Task.ModuleName</MudTd>
+                <MudTd DataLabel="Zagon">@context.Task.Started?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Sporočilo">
+                    @if (context.Task.ProgressMessage is not null)
+                    {
+                        <MudTooltip Text="Prikaži celotno sporočilo">
+                            <MudButton EndIcon="@Icons.Filled.UnfoldMore" Style="text-transform:none" OnClick="@(() => ShowFullMessageDialog(context.Task.ProgressMessage))">
+                                <MudText>@context.Task.ProgressMessage.Substring(0, Math.Min(35, context.Task.ProgressMessage.Length))</MudText>
+                            </MudButton>
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Napredek">
+                    @if (context.Task.ProgressStep.HasValue && context.Task.ProgressCount.HasValue)
+                    {
+                        <MudText Class="mr-1">@($"{context.Task.ProgressStep.Value}/{context.Task.ProgressCount.Value}")</MudText>
+                        <MudProgressLinear Color="Color.Primary" Size="Size.Large"
+                                           Value="context.Task.ProgressStep.Value"
+                                           Max="context.Task.ProgressCount.Value">
+                        </MudProgressLinear>
+                    }
+                    else
+                    {
+                        <MudProgressCircular Color="Color.Primary" Size="Size.Medium" Indeterminate="true" />
+                    }
+                </MudTd>
+                <MudTd DataLabel="Uporabnik">@context.Task.UserId</MudTd>
+                <MudTd DataLabel="Podrobnosti">
+                    <MudButtonGroup>
+                        @if (TaskService.LogFileExists(context.Task.TaskId))
+                        {
+                            <MudTooltip Text="Vsebina log">
+                                <MudIconButton Icon="@Icons.Filled.LibraryBooks" Color="Color.Primary" OnClick="@(() => ShowLogContentRefreshingDialog(context.Task.TaskId))"></MudIconButton>
+                            </MudTooltip>
+                        }
+                        <MudTooltip Text="Statistika procesa">
+                            <MudIconButton Icon="@Icons.Filled.InsertChart" Color="Color.Info" OnClick="@(() => ShowStatisticsDialog(context.Process))"></MudIconButton>
+                        </MudTooltip>
+                    </MudButtonGroup>
+                </MudTd>
+            </RowTemplate>
+        </Component_MyTable>
+
+        <MudGrid Class="mt-5">
+            <MudItem lg="6" xs="12">
+                <MudCard>
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">Poraba pomnilnika</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudContainer Style="@Globals.ChartMaxSizeStyle">
+                            <ApexChart @ref="chartRamUsage" TItem="ChartData" Options='ChartData.GetChartOptions("MB")'>
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Obdelava podatkov" Color="@Globals.PrimaryColorHex"
+                                                 TItem="ChartData" Items="chartDataRam_Tasks"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Services" Color="@Colors.Grey.Darken1"
+                                                 TItem="ChartData" Items="chartDataRam_IsuvServices"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Management" Color="@Colors.LightBlue.Darken3"
+                                                 TItem="ChartData" Items="chartDataRam_IsuvManagementApp"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                            </ApexChart>
+                        </MudContainer>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            <MudItem lg="6" xs="12">
+                <MudCard>
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">Zasedenost procesorja</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudContainer Style="@Globals.ChartMaxSizeStyle">
+                            <ApexChart @ref="chartCpuUsage" TItem="ChartData" Options='ChartData.GetChartOptionsFixedScale("%")'>
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Obdelava podatkov" Color="@Globals.PrimaryColorHex"
+                                                 TItem="ChartData" Items="chartDataCpu_Tasks"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Services" Color="@Colors.Grey.Darken1"
+                                                 TItem="ChartData" Items="chartDataCpu_IsuvServices"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                <ApexPointSeries SeriesType="SeriesType.Bar" Name="Management" Color="@Colors.LightBlue.Darken3"
+                                                 TItem="ChartData" Items="chartDataCpu_IsuvManagementApp"
+                                                 XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                            </ApexChart>
+                            @if (!ServicesProcessRuning)
+                            {
+                                <MudAlert Class="mt-1" Severity="Severity.Info">Proces Services ni zagnan</MudAlert>
+                            }
+                        </MudContainer>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code{
+    private bool tasksLoaded = false;
+    private List<RunningTask> runningTasks;
+    private Component_MyTable<RunningTask> tableRef;
+
+    private ApexChart<ChartData> chartRamUsage;
+    private ApexChart<ChartData> chartCpuUsage;
+
+    private List<ChartData> chartDataRam_Tasks;
+    private List<ChartData> chartDataRam_IsuvServices;
+    private List<ChartData> chartDataRam_IsuvManagementApp;
+
+    private List<ChartData> chartDataCpu_Tasks;
+    private List<ChartData> chartDataCpu_IsuvServices;
+    private List<ChartData> chartDataCpu_IsuvManagementApp;
+
+    private bool ServicesProcessRuning = true;
+
+    private System.Timers.Timer timer;
+
+    private readonly SemaphoreSlim semaphoreSlim = new(1, 1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        runningTasks = (await TaskService.GetRunningTasksAsync()).ToList();
+
+        chartDataRam_Tasks = new()
+        {
+                new("Pomnilnik", 0),
+                new("Deljen pomnilnik", 0),
+                new("Najvišja poraba", 0)
+            };
+        chartDataRam_IsuvServices = new() { new("Pomnilnik", 0) };
+        chartDataRam_IsuvManagementApp = new() { new("Pomnilnik", 0) };
+
+        chartDataCpu_Tasks = new() { new("Procesor", 0) };
+        chartDataCpu_IsuvServices = new() { new("Procesor", 0) };
+        chartDataCpu_IsuvManagementApp = new() { new("Procesor", 0) };
+
+        tasksLoaded = true;
+
+        timer = new System.Timers.Timer(Globals.TimerPeriod);
+        timer.Elapsed += async (sender, e) => await HandleTimerCallback();
+        timer.Enabled = true;
+
+        await HandleTimerCallback();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await semaphoreSlim.WaitAsync();
+
+        timer?.Stop();
+        timer = null;
+
+        semaphoreSlim.Release();
+    }
+
+    private async Task HandleTimerCallback()
+    {
+        // Sharing resources with TerminateTaskAsync, only proceed if it is not running (else immediatly return)
+        if (await semaphoreSlim.WaitAsync(0))
+        {
+            try
+            {
+                runningTasks = (await TaskService.GetRunningTasksAsync()).ToList();
+            }
+            finally
+            {
+                semaphoreSlim.Release();
+            }
+
+            // Tell Blazor to redraw UI
+            await InvokeAsync(() => StateHasChanged());
+
+            // Await them all at once (each method has a second of delay), so we dont wait seperately (then total delay would the sum of all)
+            var t1 = UpdateUsageStatisticsAsync_TotalRuningTasks();
+            var t2 = UpdateUsageStatisticsAsync_IsuvServices();
+            var t3 = UpdateUsageStatisticsAsync_IsuvManagementApp();
+            await Task.WhenAll(t1, t2, t3);
+
+            // Redraw Charts
+            try
+            {
+                if(chartRamUsage is not null && chartCpuUsage is not null)
+                {
+                    await chartRamUsage.UpdateSeriesAsync(true);
+                    await chartCpuUsage.UpdateSeriesAsync(true);
+                }
+            }
+            catch (Exception)
+            {
+                // Following exception could appear on leaving page / socket timeout (JSInterop is used)
+                // Unhandled exception. System.Threading.Tasks.TaskCanceledException: A task was canceled.
+            }
+        }
+    }
+
+    private async Task UpdateUsageStatisticsAsync_TotalRuningTasks()
+    {
+        chartDataRam_Tasks[0].Value = runningTasks.Sum(x => x.Process.PrivateMemorySize64);
+        chartDataRam_Tasks[1].Value = runningTasks.Sum(x => x.Process.WorkingSet64 - x.Process.PrivateMemorySize64);
+        chartDataRam_Tasks[2].Value = runningTasks.Sum(x => x.Process.PeakWorkingSet64);
+
+        var allTasksCpuUsage = await TaskService.GetCpuUsageAllRunningTasksAsync(runningTasks.Select(x => x.Process.Id));
+        chartDataCpu_Tasks.First().Value = Convert.ToInt64(allTasksCpuUsage);
+    }
+
+    private async Task UpdateUsageStatisticsAsync_IsuvServices()
+    {
+        var servicesProcessName = "Isuv.Services";
+        (var cpuUsage, var privateMemoryUsage) = await TaskService.GetCpuRamUsageSingleProcessAsync(servicesProcessName);
+
+        if (!cpuUsage.HasValue && !privateMemoryUsage.HasValue)
+        {
+            cpuUsage = 0.0f;
+            privateMemoryUsage = 0;
+
+            ServicesProcessRuning = false;
+        }
+        else ServicesProcessRuning = true;
+
+        chartDataRam_IsuvServices.First().Value = privateMemoryUsage.Value;
+
+        chartDataCpu_IsuvServices.First().Value = Convert.ToInt64(cpuUsage.Value);
+    }
+
+    private async Task UpdateUsageStatisticsAsync_IsuvManagementApp()
+    {
+        var managementAppProcessName = "Isuv.ManagementApp";
+        (var cpuUsage, var privateMemoryUsage) = await TaskService.GetCpuRamUsageSingleProcessAsync(managementAppProcessName);
+
+        if (cpuUsage.HasValue && privateMemoryUsage.HasValue)
+        {
+            chartDataRam_IsuvManagementApp.First().Value = privateMemoryUsage.Value;
+
+            chartDataCpu_IsuvManagementApp.First().Value = Convert.ToInt64(cpuUsage.Value);
+        }
+    }
+
+    private bool FilterFunc(RunningTask runningTask)
+    {
+        if (string.IsNullOrWhiteSpace(tableRef.SearchValue)) return true;
+
+        else if (runningTask.Task.ModuleName.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private async Task TerminateTaskAsync(Guid taskId)
+    {
+        // Sharing resources with background HandleTimerCallback (running tasks), so wait for it to finish (if running)
+        await semaphoreSlim.WaitAsync();
+
+        try
+        {
+            runningTasks.RemoveAll(x => x.Task.TaskId == taskId);
+            await TaskService.TerminateTaskAsync(taskId); // Kill takes a lot of time (shorten its time or try running with Task.Run)
+        }
+        finally
+        {
+            semaphoreSlim.Release();
+        }
+    }
+
+    private async Task ShowFullMessageDialog(string message, string title = "Celotno sporočilo")
+    {
+        var parameters = new DialogParameters { ["DataToDisplay"] = message };
+
+        var dialog = DialogService.Show<Dialog_FullContent>(title, parameters);
+        var result = await dialog.Result;
+    }
+
+    private async Task ShowLogContentRefreshingDialog(Guid taskId, string title = "Vsebina log datoteke")
+    {
+        var parameters = new DialogParameters { ["TaskId"] = taskId };
+
+        var dialog = DialogService.Show<Dialog_LogContentRefreshing>(title, parameters);
+        var result = await dialog.Result;
+    }
+
+    private async Task ShowStatisticsDialog(ProcessInfo data, string title = "Poraba pomnilnika")
+    {
+        var parameters = new DialogParameters { ["Process"] = data };
+
+        var dialog = DialogService.Show<Dialog_ProcessStatistics>(title, parameters);
+        var result = await dialog.Result;
+    }
+}

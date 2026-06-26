@@ -1,0 +1,137 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Users.Login)]
+
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ISnackbar Snackbar
+@inject NavigationManager NavManager
+@inject IsuvInstance IsuvInstance
+
+<AuthorizeView>
+    <Authorized>
+        <MudCard>
+            <MudCardContent>
+                <MudForm @ref="formRef">
+                    <MudList>
+                        <MudListSubheader>
+                            Podatki o uporabniku
+                        </MudListSubheader>
+                        @foreach (var claim in context.User.Claims)
+                        {
+                            <MudListItem>@($"{claim.Type} - {claim.Value}")</MudListItem>
+                        }
+                    </MudList>
+                </MudForm>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="LogOutUser">Odjava</MudButton>
+            </MudCardActions>
+        </MudCard>
+    </Authorized>
+
+    <NotAuthorized>
+        <MudGrid>
+            <MudItem lg="6" sm="12">
+                <MudCard>
+                    <MudCardContent>
+                        <MudAlert Severity="Severity.Warning">V primeru, da prijava z identiteto Windows ne deluje, uporabite prijavo z uporabniškim imenom in geslom.</MudAlert>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="LogInUserWithWindowsAuth">Prijava z identiteto Windows</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+
+            <MudItem lg="6" sm="12">
+                <MudCard>
+                    <MudCardContent>
+                        <MudForm @ref="formRef">
+                            <MudTextField @bind-Value="username" Label="Uporabnik" Variant="Variant.Text"
+                                            Immediate="true" Clearable="true"
+                                            Required="true" RequiredError="@Globals.FieldError" />
+                            <MudTextField @bind-Value="password" Label="Geslo" Variant="Variant.Text"
+                                            Immediate="true"
+                                            InputType="inputTypes[indexType]" Adornment="Adornment.End" AdornmentIcon="@inputIcons[indexType]"
+                                            OnAdornmentClick="@(() => indexType = ++indexType % 2)"
+                                            Required="true" RequiredError="@Globals.FieldError" />
+                        </MudForm>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LogInUserWithPassword">Prijava z geslom</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Show this only on local dev environment-->
+        @if (IsuvInstance.DeploymentTier == DeploymentTier.LOCL)
+        {
+            <MudCard Class="mt-10">
+                <MudCardContent>
+                    <MudList>
+                        <MudListSubheader>
+                            Seznam uporabnikov
+                        </MudListSubheader>
+                        <MudListItem>admin - hdUcwMQocB2mDSoBrVPX</MudListItem><MudButton Variant="Variant.Filled" OnClick="@(() => { username = "admin"; password = "hdUcwMQocB2mDSoBrVPX"; })">Vnesi podatke</MudButton>
+                        <MudListItem>urednik - hdUcwMQocB2mDSoBrVPX</MudListItem><MudButton Variant="Variant.Filled" OnClick="@(() => { username = "urednik"; password = "hdUcwMQocB2mDSoBrVPX"; })">Vnesi podatke</MudButton>
+                        <MudListItem>pregledovalec - hdUcwMQocB2mDSoBrVPX</MudListItem><MudButton Variant="Variant.Filled" OnClick="@(() => { username = "pregledovalec"; password = "hdUcwMQocB2mDSoBrVPX"; })">Vnesi podatke</MudButton>
+                        <MudListItem>noaccess - hdUcwMQocB2mDSoBrVPX</MudListItem><MudButton Variant="Variant.Filled" OnClick="@(() => { username = "noaccess"; password = "hdUcwMQocB2mDSoBrVPX"; })">Vnesi podatke</MudButton>
+                    </MudList>
+                </MudCardContent>
+            </MudCard>
+        }
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private MudForm formRef;
+
+    private string username, password;
+
+    private InputType[] inputTypes = new InputType[]
+    {
+    InputType.Password,
+    InputType.Text
+                };
+    private string[] inputIcons = new string[]
+    {
+    Icons.Filled.VisibilityOff,
+    Icons.Filled.Visibility
+                };
+
+    private int indexType = 0;
+
+    private async Task LogInUserWithWindowsAuth()
+    {
+        bool loginSuccessful = await ((AuthenticationStateService)AuthenticationStateProvider).LoginAsync();
+
+        if (loginSuccessful)
+            NavManager.NavigateTo(PageRoutes.Home.Index);
+        else
+            Snackbar.Add("Prijava neuspešna. Poskusite se prijaviti z uporabniškim imenom in geslom", Severity.Warning);
+    }
+
+    private void LogInUserWithPassword()
+    {
+        formRef.Validate();
+
+        if (formRef.IsValid)
+        {
+            bool loginSuccessful = ((AuthenticationStateService)AuthenticationStateProvider).Login(username, password);
+
+            formRef.Reset();
+            username = password = "";
+
+            if (loginSuccessful)
+                NavManager.NavigateTo(PageRoutes.Home.Index);
+            else
+                Snackbar.Add("Napačen uporabnik ali geslo", Severity.Warning);
+        }
+    }
+
+    private void LogOutUser()
+    {
+        ((AuthenticationStateService)AuthenticationStateProvider).Logout();
+
+        formRef.Reset();
+        username = password = "";
+    }
+}

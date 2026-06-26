@@ -1,0 +1,211 @@
+﻿@using System.IO
+
+@inject DataSourceServiceImpl sourceService
+@inject IDialogService DialogService
+@inject IsuvInstance IsuvInstance
+
+<MudDialog>
+    <DialogContent>
+        <MudTabs Rounded="true" @ref="tabsRef" ApplyEffectsToContainer="true" ActivePanelIndexChanged="OnTabChanged">
+            <MudTabPanel Text="Osnovno">
+                <MudCard Class="mt-5" Elevation="5">
+                    <MudCardContent Style="@Globals.FixedHeightScrollStyle">
+                        <MudToolBar>
+                            <MudButton Color="Color.Primary" OnClick="ReloadAttributeSchema">Ponastavi atributno shemo</MudButton>
+                        </MudToolBar>
+                        <Component_BasicSourceDataEdit @ref="componentBasicSourceDataEdit" Source="sourceToModify" OnSourceTypeChanged="ResetAliasesAndAttributeMap" />
+                    </MudCardContent>
+                </MudCard>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Povezovanje atributov z imeni" Disabled="@(sourceToModify.AttributeSchema is null)">
+                <MudCard Class="mt-5" Elevation="5">
+                    <MudCardContent>
+                        <Component_AttributeMapEdit allAliases="allAliases" allAttributes="allAttributes" mappedPairs="sourceToModify.AttributeMap"/>
+                    </MudCardContent>
+                </MudCard>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Urejanje atributov" Disabled="@(sourceToModify.AttributeSchema is null)">
+                <MudCard Class="mt-5" Elevation="5">
+                    <MudCardContent Style="@Globals.FixedHeightScrollStyle">
+                        <MudCard>
+                            <MudCardContent>
+                                <MudGrid>
+                                    <MudItem lg="4" md="8" xs="12">
+                                        <MudSelect @ref="columnSelectComponentRef" Class="my-auto" T="Isuv.Services.Shared.Models.Column" Variant="Variant.Outlined" Label="Izberi atribut za urejanje" @bind-Value="selectedColumn">
+                                            @foreach (var option in sourceToModify.AttributeSchema.Columns)
+                                            {
+                                                <MudSelectItem Value="option">@option.Name.ToString()</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem lg="4" md="8" xs="12">
+                                        <MudExpansionPanels>
+                                            <MudExpansionPanel Class="my-auto" Text="Preimenuj atribut">
+                                                <MudGrid>
+                                                    <MudItem md="8" xs="12">
+                                                        <MudTextField @bind-Value="newColumnName" Label="Nove ime atributa" Variant="Variant.Text" Immediate="true" Clearable="true"></MudTextField>
+                                                    </MudItem>
+                                                    <MudItem md="4" xs="12">
+                                                        <MudButton Color="Color.Primary" OnClick="RenameAttribute">Preimenuj</MudButton>
+                                                    </MudItem>
+                                                </MudGrid>
+                                            </MudExpansionPanel>
+                                        </MudExpansionPanels>
+                                    </MudItem>
+                                </MudGrid>
+                            </MudCardContent>
+                        </MudCard>
+
+                        <MudCard Class="mt-5">
+                            <MudCardContent>
+                                <Component_AttributeSchemaEdit SelectedColumn="selectedColumn" />
+                            </MudCardContent>
+                        </MudCard>
+                    </MudCardContent>
+                </MudCard>
+            </MudTabPanel>
+        </MudTabs>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Class="mr-2" Color="Color.Success" OnClick="CloseDialogAndReturnSource">Potrdi</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => MudDialog.Cancel())">Prekliči</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance MudDialog { get; set; }
+    [Parameter]
+    public string OriginalName { get; set; }
+
+    private Component_BasicSourceDataEdit componentBasicSourceDataEdit;
+
+    private MudTabs tabsRef;
+    private int lastActiveTabIndex;
+
+    private DataSource sourceToModify;
+
+    private Isuv.Services.Shared.Models.Column selectedColumn = null;
+    private MudSelect<Isuv.Services.Shared.Models.Column> columnSelectComponentRef;
+
+    private string newColumnName;
+
+    private List<string> allAliases = null;
+    private List<string> allAttributes = null;
+
+    protected override void OnInitialized()
+    {
+        lastActiveTabIndex = 0;
+
+        sourceToModify = sourceService.GetSource(OriginalName);
+        selectedColumn = sourceToModify.AttributeSchema?.Columns.First();
+
+        InitializeAliases();
+        InitializeAtrributes();
+    }
+
+    private void InitializeAliases()
+    {
+        allAliases = sourceService.GetSourceAttributeMaps(sourceToModify.SourceType.ToString()).ToList();
+    }
+
+    private void InitializeAtrributes()
+    {
+        allAttributes = sourceToModify.AttributeSchema?.Columns.Select(x => x.Name).ToList();
+    }
+
+    private void OnTabChanged(int newActiveTabIndex)
+    {
+        // When changing tab from basic edit to something else we need to validate form
+        if (lastActiveTabIndex == 0)
+        {
+
+            // Validation successful, We need to populate source and target connection objects, because their input fields are reset
+            if (componentBasicSourceDataEdit.ValidateForm())
+                componentBasicSourceDataEdit.PopulateConnectionObjectProperties();
+
+            // Validation failed, don't allow switching tab
+            else
+            {
+                lastActiveTabIndex = newActiveTabIndex;
+                tabsRef.ActivatePanel(0);
+                return;
+            }
+        }
+
+        lastActiveTabIndex = newActiveTabIndex;
+    }
+
+    private void RenameAttribute()
+    {
+        // rename element in List<AttributeMap> of attribute maps
+        foreach (var map in sourceToModify.AttributeMap.Where(x => x.AttributeName == selectedColumn.Name))
+        {
+            map.AttributeName = newColumnName;
+        }
+
+        // rename Column.Name
+        selectedColumn.Name = newColumnName;
+        selectedColumn.DisplayName = newColumnName;
+
+        // generate new attribute list from columns
+        InitializeAtrributes();
+
+        newColumnName = "";
+
+        // Update all UI elements (to update name string on them)
+        columnSelectComponentRef.ForceRender(true);
+        //StateHasChanged();
+    }
+
+    private void ResetAliasesAndAttributeMap()
+    {
+        sourceToModify.AttributeMap = new();
+        InitializeAliases();
+    }
+
+    private void ReloadAttributeSchema()
+    {
+        componentBasicSourceDataEdit.PopulateConnectionObjectProperties();
+
+        DataSource updatedSource = sourceService.ResetAttributeSchemaAndMap_localOnly(OriginalName, sourceToModify);
+        sourceToModify = updatedSource;
+
+        // Reset UI bound data
+        selectedColumn = sourceToModify.AttributeSchema?.Columns.First();
+        InitializeAtrributes();
+    }
+
+    private bool RenameFilenameReplication()
+    {
+        var fileStoragePath = IsuvInstance.FileStoragePath;
+        var newFileConnectionObj = (FileConnection)sourceToModify.TargetConnection;
+        var oldAbsolutePath = Path.Join(IsuvInstance.FileStoragePath, newFileConnectionObj.Filename.Replace(sourceToModify.Name, OriginalName));
+
+        if (File.Exists(oldAbsolutePath))
+        {
+            var newAbsolutePath = Path.Join(IsuvInstance.FileStoragePath, newFileConnectionObj.Filename);
+            File.Move(oldAbsolutePath, newAbsolutePath);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void CloseDialogAndReturnSource()
+    {
+        if (componentBasicSourceDataEdit.ValidateForm())
+        {
+            componentBasicSourceDataEdit.PopulateConnectionObjectProperties();
+
+            // Rename filename if replication-file is selected and new source name was provided
+            if (sourceToModify.TargetConnectionType == ConnectionType.File && OriginalName != sourceToModify.Name)
+                RenameFilenameReplication();
+
+            MudDialog.Close(DialogResult.Ok<DataSource>(sourceToModify));
+        }
+    }
+}

@@ -1,0 +1,14 @@
+﻿<MudDialog DisableSidePadding="true">
+    <DialogContent>
+        <MudContainer Style="@Globals.FixedHeightScrollStyle">
+            <MudText Style="white-space: pre-wrap;">@DataToDisplay</MudText>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance MudDialog { get; set; }
+    [Parameter]
+    public string DataToDisplay { get; set; }
+}

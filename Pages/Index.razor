@@ -1,0 +1,438 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Home.Index)]
+
+@inject IsuvInstance IsuvInstance
+@inject ApplicationServiceImpl ApplicationService
+@inject TaskServiceImpl TaskService
+
+@implements IDisposable
+
+@attribute [Authorize(Roles = "User")]
+@attribute [Authorize(Roles = Roles.View)]
+
+@using System.Timers
+@using ApexCharts;
+@*Both libraries have Color Struct. We need to set explicit naming, so they are not ambiguous*@
+@using Color = MudBlazor.Color;
+@using Isuv.Services.Shared.Authorization
+
+<MudText Typo="Typo.h4" Color="Color.Primary">VegeLine - Administracija sistema</MudText>
+
+<MudTabs Class="mt-10" Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="py-10 px-3"
+         ActivePanelIndex="currentActiveTabIndex" ActivePanelIndexChanged="OnTabChanged">
+    <MudTabPanel Text="Konfiguracija">
+        <MudGrid>
+            <MudItem lg="9" xs="12">
+                <MudSimpleTable Style="overflow-x: scroll" Striped="true" FixedHeader="true">
+                    <thead>
+                        <tr>
+                            <th>Konfiguracija</th>
+                            <th>Vrednost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>📝 Ime instance</td><td>@IsuvInstance.ServiceName</td></tr>
+                        <tr><td>🔖 Različica</td><td>@ApplicationService.GetCurrentVersion()</td></tr>
+                        <tr>
+                            <td>🔧 Storitve</td>
+                            <td>
+                                <span>@IsuvInstance.ServerProxyUrl/docs</span>
+                                <MudTooltip Text="Odpri">
+                                    <MudIconButton Class="mr-2" Icon="@Icons.Filled.OpenInNew" Color="Color.Primary" Link="@($"{IsuvInstance.ServerProxyUrl}/docs")" Target="_blank" />
+                                </MudTooltip>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>💻 Aplikacija</td>
+                            <td>
+                                <MudTooltip Text="Zagon">
+                                    <MudIconButton Class="mr-2" Icon="@Icons.Filled.Computer" Color="Color.Primary" Link="@ApplicationService.ProtocolActivation" Target="_blank" />
+                                </MudTooltip>
+                                <MudTooltip Text="Prenos">
+                                    <MudIconButton Class="mr-2" Icon="@Icons.Filled.Download" Color="Color.Primary" Link="@ApplicationService.GetLatestPackageUrl()" Target="_blank" />
+                                </MudTooltip>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>📖 Dokumentacija in navodila za uporabo</td>
+                            <td>
+                                <span>@IsuvInstance.DocumentationUrl</span>
+                                <MudTooltip Text="Odpri">
+                                    <MudIconButton Class="mr-2" Icon="@Icons.Filled.OpenInNew" Color="Color.Primary" Link="@($"{IsuvInstance.DocumentationUrl}")" Target="_blank" />
+                                </MudTooltip>
+                            </td>
+                        </tr>
+                        <tr><td>🧩 Okolje</td><td>@IsuvInstance.DeploymentTier</td></tr>
+                        <tr><td>🖥 ServerProxyUrl</td><td>@IsuvInstance.ServerProxyUrl</td></tr>
+                        <tr><td>💾 Podatkovna baza</td><td>@ApplicationService.GetDatabaseServerName()</td></tr>
+                        <tr><td>📄 Nivo beleženja</td><td>@IsuvInstance.LogLevel</td></tr>
+                        <tr><td>📄 Datoteka</td><td>@(IsuvInstance.LogShowFile ? "✅" : "")</td></tr>
+                        <tr><td>📄 Vrstica</td><td>@(IsuvInstance.LogShowLine ? "✅" : "")</td></tr>
+                        <tr><td>📄 Funkcija</td><td>@(IsuvInstance.LogShowFunction ? "✅" : "")</td></tr>
+                        <tr><td>📁 BIN</td><td>@IsuvInstance.BinPath</td></tr>
+                        <tr><td>📁 CONFIG</td><td>@IsuvInstance.ConfigPath</td></tr>
+                        <tr><td>📁 DATA</td><td>@IsuvInstance.DataPath</td></tr>
+                        <tr><td>📁 LOG</td><td>@IsuvInstance.LogPath</td></tr>
+                        <tr><td>📁 TEMP</td><td>@IsuvInstance.WorkdirPath</td></tr>
+                        <tr><td>📁 Replikacija</td><td>@IsuvInstance.FileStoragePath</td></tr>
+                        <tr><td>🔐 Avtorizacija</td><td>@IsuvInstance.SecurityPackage</td></tr>
+                        <tr><td>🔐 SPN</td><td>@IsuvInstance.ServicePrincipalName</td></tr>
+                        <tr>
+                            <td>🔐 Prijava z uporabniškim imenom</td>
+                            <td>
+                                <MudIcon Icon="@(IsuvInstance.BasicAuthentication ? Icons.Filled.Check : Icons.Filled.Close)"
+                                         Color="@(IsuvInstance.BasicAuthentication ? Color.Primary : Color.Error)" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>🔐 Prijava z uporabniškim Windows</td>
+                            <td>
+                                <MudIcon Icon="@(IsuvInstance.NegotiateAuthentication ? Icons.Filled.Check : Icons.Filled.Close)"
+                                         Color="@(IsuvInstance.NegotiateAuthentication ? Color.Primary : Color.Error)" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>🖥 MX Integracija</td>
+                            <td>
+                                <MudIcon Icon="@(IsuvInstance.GetMxConnection().Enabled ? Icons.Filled.Check : Icons.Filled.Close)"
+                                         Color="@(IsuvInstance.GetMxConnection().Enabled ? Color.Primary : Color.Error)" />
+                            </td>
+                        </tr>
+                        <tr><td>🖥 MX Server</td><td>@IsuvInstance.GetMxConnection().Server</td></tr>
+                        <tr><td>👤 MX User</td><td>@IsuvInstance.GetMxConnection().Username</td></tr>
+                        <tr>
+                            <td>📪 Obveščanje</td>
+                            <td>
+                                <MudIcon Icon="@(IsuvInstance.GetEmailNotifier().Enabled ? Icons.Filled.Check : Icons.Filled.Close)"
+                                         Color="@(IsuvInstance.GetEmailNotifier().Enabled ? Color.Primary : Color.Error)" />
+                            </td>
+                        </tr>
+                        <tr><td>📪 Obveščanje: Predal</td><td>@IsuvInstance.GetEmailNotifier().ServerUrl</td></tr>
+                        <tr><td>👤 Obveščanje: Uporabnik</td><td>@IsuvInstance.GetEmailNotifier().SenderMail</td></tr>
+                        <tr><td>📩 Obveščanje: Prejemniki</td><td>@IsuvInstance.GetEmailNotifier().Recipients</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudItem>
+
+            <MudItem lg="3" xs="12">
+                <MudSimpleTable Style="overflow-x: scroll" Striped="true" FixedHeader="true">
+                    <thead>
+                        <tr>
+                            <th>Moduli</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>@IsuvInstance.AssessmentModule.Name</td></tr>
+                        <tr><td>@IsuvInstance.DataSourcesModule.Name</td></tr>
+                        <tr><td>@IsuvInstance.GeoserverModule.Name</td></tr>
+                        <tr><td>@IsuvInstance.LidarModule.Name</td></tr>
+                        <tr><td>@IsuvInstance.VegetationModule.Name</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudItem>
+        </MudGrid>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Rastrski sloji">
+        <MudTable Striped="true" HorizontalScrollbar="true" Filter="FilterFunc" FixedHeader="true"
+                  Items="@IsuvInstance.GeoserverModule.GetWmsLayers("")">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Sloji</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Link="@IsuvInstance.GeoserverModule.WmsUrl" Target="_blank">WMS</MudButton>
+                <MudSpacer />
+                <MudTextField @bind-Value="searchValue" Placeholder="Išči (ime)" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"></MudTextField>
+            </ToolBarContent>
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => x.RawGridPath.DisplayName)" InitialDirection="SortDirection.Ascending">Ime</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => File.Exists(x.RawGridPath.ImageMosaicPath))">Pripravljen</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => File.Exists(x.RenderedGridPath.ImageMosaicPath))">Upodobljen</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => x.RawGridPath.LayerName)">Interno ime</MudTableSortLabel></MudTh>
+                <MudTh>Opis</MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => x.RawGridPath.Path)">Pot</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<MapLayer, object>(x => x.HasTime)">Čas</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Ime">@context.RawGridPath.DisplayName</MudTd>
+                <MudTd DataLabel="">
+                    <MudIcon Icon="@(File.Exists(context.RawGridPath.ImageMosaicPath) ? Icons.Filled.Check : Icons.Filled.Close)"
+                             Color="@(File.Exists(context.RawGridPath.ImageMosaicPath) ? Color.Primary : Color.Error)" />
+                </MudTd>
+                <MudTd DataLabel="">
+                    <MudIcon Icon="@(File.Exists(context.RenderedGridPath.ImageMosaicPath) ? Icons.Filled.Check : Icons.Filled.Close)"
+                             Color="@(File.Exists(context.RenderedGridPath.ImageMosaicPath) ? Color.Primary : Color.Error)" />
+                </MudTd>
+                <MudTd DataLabel="">@context.RawGridPath.LayerName</MudTd>
+                <MudTd DataLabel="">@context.RawGridPath.Description</MudTd>
+                <MudTd DataLabel="">@context.RawGridPath.Path</MudTd>
+                <MudTd DataLabel="">
+                    <MudIcon Icon="@(context.HasTime ? Icons.Filled.Check : Icons.Filled.Close)"
+                             Color="@(context.HasTime ? Color.Primary : Color.Error)" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Arhiv">
+        <MudTable Striped="true" HorizontalScrollbar="true" Items="@IsuvInstance.GeoserverModule.GetSnapshotsMetadata()" FixedHeader="true">
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info">Arhiv podatkov je prazen</MudAlert>
+            </NoRecordsContent>
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Arhiv podatkov</MudText>
+            </ToolBarContent>
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<SnapshotMetadata, object>(x => x.Name)" InitialDirection="SortDirection.Ascending">Ime</MudTableSortLabel></MudTh>
+                <MudTh>Opis</MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<SnapshotMetadata, object>(x => x.Created)">Ustvarjen</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<SnapshotMetadata, object>(x => x.Id)">Id</MudTableSortLabel></MudTh>
+                <MudTh>Storitve</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Ime">@context.Name</MudTd>
+                <MudTd DataLabel="Opis">@context.Description</MudTd>
+                <MudTd DataLabel="Ustvarjen">@DateTime.Parse(context.Created).ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Id">@context.Id</MudTd>
+                <MudTd DataLabel="WMS">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Link="@IsuvInstance.GeoserverModule.GetWmsUrl(context.Id)" Target="_blank">WMS</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Poraba virov">
+        <Component_MyPageLoader PageLoaded="@tasksLoaded" LoadingText="Poteka priprava statistike"
+                                ShowToolbarWithRefreshButton="false">
+            <PageContent>
+                <MudGrid>
+                    <MudItem lg="6" xs="12">
+                        <MudCard>
+                            <MudCardHeader>
+                                <MudText Typo="Typo.h6">Poraba pomnilnika</MudText>
+                            </MudCardHeader>
+                            <MudCardContent>
+                                <MudContainer Style="@Globals.ChartMaxSizeStyle">
+                                    <ApexChart @ref="chartRamUsage" TItem="ChartData" Options='ChartData.GetChartOptions("MB")'>
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Obdelava podatkov" Color="@Globals.PrimaryColorHex"
+                                                         TItem="ChartData" Items="chartDataRam_Tasks"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Services" Color="@Colors.Grey.Darken1"
+                                                         TItem="ChartData" Items="chartDataRam_IsuvServices"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Management" Color="@Colors.LightBlue.Darken3"
+                                                         TItem="ChartData" Items="chartDataRam_IsuvManagementApp"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                                    </ApexChart>
+                                </MudContainer>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+                    <MudItem lg="6" xs="12">
+                        <MudCard>
+                            <MudCardHeader>
+                                <MudText Typo="Typo.h6">Zasedenost procesorja</MudText>
+                            </MudCardHeader>
+                            <MudCardContent>
+                                <MudContainer Style="@Globals.ChartMaxSizeStyle">
+                                    <ApexChart @ref="chartCpuUsage" TItem="ChartData" Options='ChartData.GetChartOptionsFixedScale("%")'>
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Obdelava podatkov" Color="@Globals.PrimaryColorHex"
+                                                         TItem="ChartData" Items="chartDataCpu_Tasks"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Services" Color="@Colors.Grey.Darken1"
+                                                         TItem="ChartData" Items="chartDataCpu_IsuvServices"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="Management" Color="@Colors.LightBlue.Darken3"
+                                                         TItem="ChartData" Items="chartDataCpu_IsuvManagementApp"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                    </ApexChart>
+                                    @if (!ServicesProcessRuning)
+                                    {
+                                        <MudAlert Class="mt-1" Severity="Severity.Info">Proces Services ni zagnan</MudAlert>
+                                    }
+                                </MudContainer>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+                </MudGrid>
+            </PageContent>
+        </Component_MyPageLoader>
+    </MudTabPanel>
+</MudTabs>
+
+<style>
+    .mud-table-container{
+        display: flex;
+        max-height: 700px !important;
+    }
+</style>
+
+@code{
+    private string searchValue;
+
+    private const int tabWithChartsIndex = 3;
+    private int currentActiveTabIndex = 0;
+
+    private bool tasksLoaded;
+    private List<RunningTask> runningTasks;
+
+    private ApexChart<ChartData> chartRamUsage;
+    private ApexChart<ChartData> chartCpuUsage;
+
+    private List<ChartData> chartDataRam_Tasks;
+    private List<ChartData> chartDataRam_IsuvServices;
+    private List<ChartData> chartDataRam_IsuvManagementApp;
+
+    private List<ChartData> chartDataCpu_Tasks;
+    private List<ChartData> chartDataCpu_IsuvServices;
+    private List<ChartData> chartDataCpu_IsuvManagementApp;
+
+    private bool ServicesProcessRuning = true;
+
+    private Timer timer;
+
+    private bool FilterFunc(MapLayer layer)
+    {
+        if (string.IsNullOrWhiteSpace(searchValue)) return true;
+
+        else if (layer.RawGridPath.DisplayName.Contains(searchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private async Task OnTabChanged(int newTabIndex)
+    {
+        int lastTabIndex = currentActiveTabIndex;
+        currentActiveTabIndex = newTabIndex;
+
+        // Switched to tab with charts
+        if(newTabIndex == tabWithChartsIndex)
+        {
+            tasksLoaded = false;
+
+            chartDataRam_Tasks = new()
+            {
+                new("Pomnilnik", 0),
+                new("Deljen pomnilnik", 0),
+                new("Najvišja poraba", 0)
+            };
+            chartDataRam_IsuvServices = new() { new("Pomnilnik", 0) };
+            chartDataRam_IsuvManagementApp = new() { new("Pomnilnik", 0) };
+
+            chartDataCpu_Tasks = new() { new("Procesor", 0) };
+            chartDataCpu_IsuvServices = new() { new("Procesor", 0) };
+            chartDataCpu_IsuvManagementApp = new() { new("Procesor", 0) };
+
+            // call first callback manually (so it begins immediately), await a bit so (js) chart UI can render before it is being referenced
+            await Task.Delay(10);
+            await HandleTimerCallback();
+
+            tasksLoaded = true;
+
+            timer = new System.Timers.Timer(Globals.TimerPeriod);
+            timer.Elapsed += async (sender, e) => await HandleTimerCallback();
+            timer.Enabled = true;
+        }
+
+        // Switched from tab with charts
+        else if(lastTabIndex == tabWithChartsIndex && newTabIndex != tabWithChartsIndex)
+        {
+            timer?.Stop();
+            timer = null;
+
+            chartRamUsage = null;
+            chartCpuUsage = null;
+
+            chartDataRam_Tasks = null;
+            chartDataRam_IsuvServices = null;
+            chartDataRam_IsuvManagementApp = null;
+
+            chartDataCpu_Tasks = null;
+            chartDataCpu_IsuvServices = null;
+            chartDataCpu_IsuvManagementApp = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        timer?.Stop();
+        timer = null;
+    }
+
+    private async Task HandleTimerCallback()
+    {
+        runningTasks = (await TaskService.GetRunningTasksAsync()).ToList();
+
+        // Tell Blazor to redraw UI
+        await InvokeAsync(() => StateHasChanged());
+
+        // Await them all at once (each method has a second of delay), so we dont wait seperately (then total delay would the sum of all)
+        var t1 = UpdateUsageStatisticsAsync_TotalRuningTasks();
+        var t2 = UpdateUsageStatisticsAsync_IsuvServices();
+        var t3 = UpdateUsageStatisticsAsync_IsuvManagementApp();
+        await Task.WhenAll(t1, t2, t3);
+
+        // Redraw Charts
+        try
+        {
+            if (chartRamUsage is not null && chartCpuUsage is not null)
+            {
+                await chartRamUsage.UpdateSeriesAsync(true);
+                await chartCpuUsage.UpdateSeriesAsync(true);
+            }
+        }
+        catch (Exception)
+        {
+            // Following exception could appear on leaving page / socket timeout (JSInterop is used)
+            // Unhandled exception. System.Threading.Tasks.TaskCanceledException: A task was canceled.
+        }
+    }
+
+    private async Task UpdateUsageStatisticsAsync_TotalRuningTasks()
+    {
+        if (currentActiveTabIndex == tabWithChartsIndex)
+        {
+            chartDataRam_Tasks[0].Value = runningTasks.Sum(x => x.Process.PrivateMemorySize64);
+            chartDataRam_Tasks[1].Value = runningTasks.Sum(x => x.Process.WorkingSet64 - x.Process.PrivateMemorySize64);
+            chartDataRam_Tasks[2].Value = runningTasks.Sum(x => x.Process.PeakWorkingSet64);
+        }
+
+        var allTasksCpuUsage = await TaskService.GetCpuUsageAllRunningTasksAsync(runningTasks.Select(x => x.Process.Id));
+        if (currentActiveTabIndex == tabWithChartsIndex)
+            chartDataCpu_Tasks.First().Value = Convert.ToInt64(allTasksCpuUsage);
+    }
+
+    private async Task UpdateUsageStatisticsAsync_IsuvServices()
+    {
+        var servicesProcessName = "Isuv.Services";
+        (var cpuUsage, var privateMemoryUsage) = await TaskService.GetCpuRamUsageSingleProcessAsync(servicesProcessName);
+
+        if (!cpuUsage.HasValue && !privateMemoryUsage.HasValue)
+        {
+            cpuUsage = 0.0f;
+            privateMemoryUsage = 0;
+
+            ServicesProcessRuning = false;
+        }
+        else ServicesProcessRuning = true;
+
+        if (currentActiveTabIndex == tabWithChartsIndex)
+        {
+            chartDataRam_IsuvServices.First().Value = privateMemoryUsage.Value;
+            chartDataCpu_IsuvServices.First().Value = Convert.ToInt64(cpuUsage.Value);
+        }
+    }
+
+    private async Task UpdateUsageStatisticsAsync_IsuvManagementApp()
+    {
+        var managementAppProcessName = "Isuv.ManagementApp";
+        (var cpuUsage, var privateMemoryUsage) = await TaskService.GetCpuRamUsageSingleProcessAsync(managementAppProcessName);
+
+        if (cpuUsage.HasValue && privateMemoryUsage.HasValue)
+        {
+            if(currentActiveTabIndex == tabWithChartsIndex)
+            {
+                chartDataRam_IsuvManagementApp.First().Value = privateMemoryUsage.Value;
+                chartDataCpu_IsuvManagementApp.First().Value = Convert.ToInt64(cpuUsage.Value);
+            }
+        }
+    }
+}

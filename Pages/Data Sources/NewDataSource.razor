@@ -1,0 +1,97 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.DataSources.New)]
+
+@inject DataSourceServiceImpl sourceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavManager
+
+@attribute [Authorize(Roles = "User")]
+@attribute [Authorize(Roles = "Admin")]
+
+<MudOverlay @bind-Visible="overlayLoadingVisible" LightBackground="true" AutoClose="false">
+            <MudStack AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.body1">Poteka shranjevanje vira</MudText>
+                <MudProgressCircular Size="Size.Medium" Color="Color.Primary" Indeterminate="true" />
+            </MudStack>
+        </MudOverlay>
+
+<MudText Typo="Typo.h4">Dodaj podatkovni vir</MudText>
+
+<Component_BasicSourceDataEdit @ref="componentBasicSourceDataEdit" Source="sourceToCreate" LastUpdateVisible="false" />
+
+<MudToolBar Class="mt-5">
+    <MudButton Class="mr-2" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => AddSource())">Dodaj</MudButton>
+    <MudButton Class="mr-2" Variant="Variant.Filled" Color="Color.Primary" OnClick="AddSourceAndRedirect">Dodaj in prikaži vire</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => NavManager.NavigateTo(PageRoutes.DataSources.Overview))">Prekliči</MudButton>
+</MudToolBar>
+
+@code {
+    private DataSource sourceToCreate;
+    private bool overlayLoadingVisible = false;
+    Component_BasicSourceDataEdit componentBasicSourceDataEdit;
+
+    protected override void OnInitialized()
+    {
+        sourceToCreate = new DataSource();
+    }
+
+    private async Task<bool> AddSource()
+    {
+        if (componentBasicSourceDataEdit.ValidateForm())
+        {
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            try
+            {
+                componentBasicSourceDataEdit.PopulateConnectionObjectProperties();
+
+                DataSourceCreateInfo dataSourceCreateInfo = new()
+                {
+                    Description = sourceToCreate.Description,
+                    SourceType = sourceToCreate.SourceType,
+                    SourceConnectionType = sourceToCreate.SourceConnectionType,
+                    TargetConnectionType = sourceToCreate.TargetConnectionType,
+                    SourceConnection = sourceToCreate.SourceConnection,
+                    TargetConnection = sourceToCreate.TargetConnection,
+                    RefreshSpan = sourceToCreate.RefreshSpan
+                };
+
+                // Add to DB
+                if (sourceService.AddSource(sourceToCreate.Name, dataSourceCreateInfo))
+                {
+                    // Created DataSource valid
+                    Snackbar.Add("Vir uspešno dodan", Severity.Success);
+                }
+                else
+                {
+                    // Created DataSource not valid (errors shown in console), possible further actions...
+                    Snackbar.Add("Dodani vir je nedosegljiv", Severity.Info);
+                }
+
+                componentBasicSourceDataEdit.ResetFormAndFields();
+
+                overlayLoadingVisible = false;
+                StateHasChanged();
+                return true;
+            }
+            catch (Exception exc)
+            {
+                // Exceptions from backend code (services)
+                Snackbar.Add("Prišlo je do napake:" + exc.Message, Severity.Error);
+                Console.WriteLine(exc.ToString());
+
+                overlayLoadingVisible = false;
+                StateHasChanged();
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private async void AddSourceAndRedirect()
+    {
+        if (await AddSource()) NavManager.NavigateTo(PageRoutes.DataSources.Overview);
+    }
+}

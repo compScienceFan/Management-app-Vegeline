@@ -1,0 +1,31 @@
+﻿<MudNavMenu>
+    <MudNavGroup Expanded="true" Title="@PageRoutes.Home.Title">
+        <MudNavLink Href="@PageRoutes.Home.Index" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Info">O VegeLine</MudNavLink>
+        <MudNavLink Href="@PageRoutes.Home.DiskUsage" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Storage">Poraba prostora</MudNavLink>
+        <MudNavLink Href="@PageRoutes.Home.Configuration" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Build">Nastavitve</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Expanded="true" Title="@PageRoutes.Tasks.Title">
+        <MudNavLink Href="@PageRoutes.Tasks.Active" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Bolt">Aktivna</MudNavLink>
+        <MudNavLink Href="@PageRoutes.Tasks.History" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.History">Končana</MudNavLink>
+        <MudNavLink Href="@PageRoutes.Tasks.Statistics" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.BarChart">Analiza</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Expanded="true" Title="@PageRoutes.DataSources.Title">
+        <MudNavLink Href="@PageRoutes.DataSources.Overview" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Apps">Pregled</MudNavLink>
+        <MudNavLink Href="@PageRoutes.DataSources.New" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Add">Novo</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Expanded="true" Title="@PageRoutes.Users.Title">
+        <MudNavLink Href="@PageRoutes.Users.RoleManagement" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Person">Pregled in vloge</MudNavLink>
+        <AuthorizeView>
+            <Authorized>
+                <MudNavLink Href="@PageRoutes.Users.Login" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Logout">Odjava</MudNavLink>
+            </Authorized>
+            <NotAuthorized>
+                <MudNavLink Href="@PageRoutes.Users.Login" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Login">Prijava</MudNavLink>
+            </NotAuthorized>
+        </AuthorizeView>
+    </MudNavGroup>
+
+</MudNavMenu>

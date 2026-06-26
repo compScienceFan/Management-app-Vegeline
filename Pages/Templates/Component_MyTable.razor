@@ -1,0 +1,46 @@
+﻿@typeparam TItem
+
+<MudTable Items="Items" Striped="true" Filter="new Func<TItem, bool>(Filter)" HorizontalScrollbar="true" FixedHeader="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.h4">@Title</MudText>
+        <MudSpacer />
+        <MudTextField @bind-Value="SearchValue" Placeholder=@($"Išči ({SearchName})") Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"></MudTextField>
+    </ToolBarContent>
+    <NoRecordsContent>
+        <MudAlert Severity="Severity.Info">Tabela je prazna</MudAlert>
+    </NoRecordsContent>
+    <HeaderContent>
+        @HeaderContent
+    </HeaderContent>
+    <RowTemplate>
+        @RowTemplate(context)
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="@(new int[] { 10, 25, 50, 100 })" RowsPerPageString="Število vrstic na stran:" InfoFormat="{first_item}-{last_item} od {all_items}" />
+    </PagerContent>
+</MudTable>
+
+<style>
+    .mud-table-container{
+        display: flex;
+        max-height: 700px;
+    }
+</style>
+
+@code{
+    [Parameter]
+    public IEnumerable<TItem> Items { get; set; }
+    [Parameter]
+    public Func<TItem, bool> Filter { get; set; }
+    [Parameter]
+    public string Title { get; set; }
+    [Parameter]
+    public string SearchValue { get; set; }
+    [Parameter]
+    public string SearchName { get; set; } = "ime";
+
+    [Parameter]
+    public RenderFragment HeaderContent { get; set; }
+    [Parameter]
+    public RenderFragment<TItem> RowTemplate { get; set; }
+}

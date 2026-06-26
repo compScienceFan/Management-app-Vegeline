@@ -1,0 +1,155 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Home.DiskUsage)]
+
+@inject IsuvInstance IsuvInstance
+
+@attribute [Authorize(Roles = "User")]
+
+@using ApexCharts;
+@*Both libraries have Color Struct. We need to set explicit naming, so they are not ambiguous*@
+@using Color = MudBlazor.Color;
+
+<Component_MyPageLoader PageLoaded="@diskAnalysisComplete" LoadingText="Poteka analiza porabe prostora"
+                        TooltipRefreshText="Osveži diagrame" OnRefreshClicked="OnInitializedAsync">
+    <PageContent>
+        <MudGrid Class="mb-5">
+            @foreach (var drive in drives)
+            {
+                <MudItem xl="6" xs="12">
+                    <MudCard>
+                        <MudCardHeader>
+                            <MudText Typo="Typo.h6">@($"Poraba prostora {drive.Info.Name}")</MudText>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudText>@($"Skupno: {(drive.Info.TotalSize / (decimal)ChartData.GIGA).ToString("0.000")} GB")</MudText>
+                            <MudContainer Style="@Globals.PieChartMaxSizeStyle">
+                                <ApexChart TItem="ChartData" Options='ChartData.GetChartOptionsAdditionalColors("GB", true)'>
+                                    <ApexPointSeries SeriesType="SeriesType.Pie"
+                                                     TItem="ChartData" Items="drive.GetDriveUsageData()"
+                                                     XValue="@(x => x.Label)" YValue="@(x => x.ValueGiga)" />
+                                </ApexChart>
+                            </MudContainer>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code {
+    // We are analyzing how much space is taken by lidar/raster/shape/filestorage (parent dir is data), work and system dir.
+    // Dirs can be located on same or different drive.
+
+    class Drive
+    {
+        public Drive(string path)
+        {
+            Info = new(Path.GetPathRoot(path));
+
+            directorySpaceUsages = new()
+            {
+                    new("Prosto", 0),
+                    new("Ostalo", 0),
+                };
+        }
+
+        public bool IsDirectoryOnSameDrive(string path)
+        {
+            return Info is not null && Info.Name == Path.GetPathRoot(path);
+        }
+
+        public List<ChartData> GetDriveUsageData()
+        {
+            // On first two indexes are free space and usage for other
+            directorySpaceUsages[0].Value = Info.TotalFreeSpace;
+            directorySpaceUsages[1].Value = Info.TotalSize - (Info.TotalFreeSpace + directorySpaceUsages.Skip(2).Sum(x => x.Value));
+
+            return directorySpaceUsages;
+        }
+
+        public void AddDirectoryUsage(string dir, long usage)
+        {
+            directorySpaceUsages.Add(new(dir, usage));
+        }
+
+        public DriveInfo Info { get; }
+        private List<ChartData> directorySpaceUsages;
+    }
+
+    private List<Drive> drives;
+    private Dictionary<string, string> dirsInData;
+    private bool diskAnalysisComplete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        dirsInData = new()
+        {
+                { IsuvInstance.LidarPath, "Snemanja lidar" },
+                { IsuvInstance.RasterPath, "Rastrski sloji" },
+                { IsuvInstance.ShapePath, "Vektorski sloji" },
+                { IsuvInstance.FileStoragePath, "Odlagališče in replikacija podatkov" },
+                { Path.Join(IsuvInstance.DataPath, "snapshots/"), "Arhiv podatkov" }
+            };
+
+        diskAnalysisComplete = false;
+        await Task.Delay(1);
+
+        CalculateDriveUsages();
+
+        diskAnalysisComplete = true;
+    }
+
+    void CalculateDriveUsages()
+    {
+        drives = new();
+
+        // system
+        var sizeSystemDir = GetDirectorySize(IsuvInstance.SystemPath);
+
+        drives.Add(new(IsuvInstance.SystemPath));
+        drives.First().AddDirectoryUsage("Sistem VegeLine", sizeSystemDir);
+
+        // work
+        var sizeWorkDir = GetDirectorySize(IsuvInstance.WorkdirPath);
+
+        int driveNum = 1;
+        if (drives.First().IsDirectoryOnSameDrive(IsuvInstance.WorkdirPath))
+            driveNum = 0;
+        else
+            drives.Add(new(IsuvInstance.WorkdirPath));
+
+        drives[driveNum].AddDirectoryUsage("Začasni podatki", sizeWorkDir);
+
+        // (data dir) lidar, raster, shape, filestorage
+        driveNum = drives.Count;
+        for (int i = 0; i < driveNum; i++)
+        {
+            if (drives[i].IsDirectoryOnSameDrive(dirsInData.Keys.First()))
+            {
+                driveNum = i;
+                break;
+            }
+        }
+
+        if (driveNum == drives.Count)
+            drives.Add(new(IsuvInstance.LidarPath));
+
+        foreach (var pair in dirsInData)
+        {
+            var sizeDir = GetDirectorySize(pair.Key);
+            drives[driveNum].AddDirectoryUsage(pair.Value, sizeDir);
+        }
+    }
+
+    long GetDirectorySize(string path)
+    {
+        DirectoryInfo dirInfo = new DirectoryInfo(path);
+        if (!dirInfo.Exists)
+        {
+            IsuvInstance.WriteLog(LogType.Error, $"Tried to get folder size of {path}, but dir/path wasn't found.");
+            return 0;
+        }
+
+        return dirInfo.EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
+    }
+}

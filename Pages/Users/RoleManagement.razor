@@ -1,0 +1,98 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Users.RoleManagement)]
+
+@inject IsuvInstance IsuvService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@attribute [Authorize(Roles = "Admin")]
+
+<Component_MyPageLoader PageLoaded="@usersLoaded" LoadingText="Poteka nalaganje uporabnikov"
+                        ShowToolbarWithRefreshButton="false">
+    <PageContent>
+        <Component_MyTable @ref="tableRef" Items="users" Filter="FilterFunc"
+                           Title="Upravljanje uporabnikov" SearchName="uporabnik ali ime">
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.Role)">Vloga</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.Type)">Tip</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.LoginName)" InitialDirection="SortDirection.Ascending">Uporabnik</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.FullName)">Ime</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.Email)">Email</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<User, object>(x => x.IdentityProviderName)">Identiteta</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Vloga">
+                    <MudSelect T="UserRole" Variant="Variant.Outlined" Value="@context.Role" Margin="Margin.Dense" ValueChanged="@((value) => OnSelectUserRoleChanged(value, context))"
+                               Disabled="@(currentUsername == context.FullName)">
+                        @foreach (UserRole role in Enum.GetValues(typeof(UserRole)))
+                        {
+                            <MudSelectItem Value="role">@UserRoleTranslation.ToSlovenian(role)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudTd>
+                <MudTd DataLabel="Tip">
+                    <MudSelect T="UserType" Variant="Variant.Outlined" Value="@context.Type" Margin="Margin.Dense" ValueChanged="@((value) => OnSelectUserTypeChanged(value, context))"
+                               Disabled="@(currentUsername == context.FullName)">
+                        @foreach (UserType type in Enum.GetValues(typeof(UserType)))
+                        {
+                            <MudSelectItem Value="type">@UserTypeTranslation.ToSlovenian(type)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudTd>
+                <MudTd DataLabel="Uporabnik">@context.LoginName</MudTd>
+                <MudTd DataLabel="Naziv">@context.FullName</MudTd>
+                <MudTd DataLabel="Email">@context.Email</MudTd>
+                <MudTd DataLabel="Identiteta">@context.IdentityProviderName</MudTd>
+            </RowTemplate>
+        </Component_MyTable>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code {
+    bool usersLoaded;
+
+    private List<User> users;
+    private Component_MyTable<User> tableRef;
+
+    private string currentUsername;
+
+    protected override async Task OnInitializedAsync()
+    {
+        usersLoaded = false;
+
+        users = IsuvService.IdentityStore.GetUsers().ToList();
+
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUsername = authState.User.Identity.Name;
+
+        usersLoaded = true;
+    }
+
+    private bool FilterFunc(User user)
+    {
+        if (string.IsNullOrWhiteSpace(tableRef.SearchValue)) return true;
+
+        else if (user.LoginName.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+        else if (user.FullName.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private void OnSelectUserRoleChanged(UserRole value, User user)
+    {
+        // spremeni če ni read-only
+        IsuvService.IdentityStore.SetUserRole(user.Uid, value);
+
+        // Update model for view (overwrite with new object, beacuse User is an immutable struct)
+        var index = users.IndexOf(user);
+        users[index] = new User(user.Uid, user.LoginName, user.FullName, user.Email, user.UserPrincipalName, user.IdentityProviderName, value, user.Type);
+    }
+
+    private void OnSelectUserTypeChanged(UserType value, User user)
+    {
+        // spremeni če ni read-only
+        IsuvService.IdentityStore.SetUserType(user.Uid, value);
+
+        // Update model for view (overwrite with new object, beacuse User is an immutable struct)
+        var index = users.IndexOf(user);
+        users[index] = new User(user.Uid, user.LoginName, user.FullName, user.Email, user.UserPrincipalName, user.IdentityProviderName, user.Role, value);
+    }
+}

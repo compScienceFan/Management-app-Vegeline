@@ -1,0 +1,82 @@
+﻿<MudForm @ref="formForMappingSelection">
+    <MudGrid>
+        <MudItem lg="4" md="8" xs="12">
+            <MudSelect T="string" Variant="Variant.Outlined" Label="Ime" @bind-Value="selectedAlias"
+                       Required="true" RequiredError="@Globals.FieldError">
+                @foreach (string option in allAliases.Except(mappedPairs.Select(x => x.Alias)))
+                {
+                    <MudSelectItem Value="option">@option</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem lg="4" md="8" xs="12">
+            <MudSelect T="string" Variant="Variant.Outlined" Label="Atribut" @bind-Value="selectedAttribute"
+                       Required="true" RequiredError="@Globals.FieldError">
+                @foreach (string option in allAttributes.Except(mappedPairs.Select(x => x.AttributeName)))
+                {
+                    <MudSelectItem Value="option">@option</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+    <MudGrid>
+        <MudItem lg="3" md="6" xs="12">
+            <MudButton Class="mr-2" Color="Color.Primary" Disabled="@(allAliases.Count <= mappedPairs.Count)" OnClick="AddMapping">Dodaj povezavo</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudForm>
+
+<MudTable Class="mt-15" Items="mappedPairs" Height="300px" Striped="true" RowsPerPage="10" HorizontalScrollbar="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.body1">Povezani atributi</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Akcija</MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<AttributeMap, object>(x => x.Alias)" InitialDirection="SortDirection.Ascending">Ime</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<AttributeMap, object>(x => x.AttributeName)">Atribut</MudTableSortLabel></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Akcija">
+            <MudButtonGroup>
+                <MudTooltip Text="Odstrani povezavo">
+                    <MudIconButton Icon="@Icons.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveMapping(context.Alias))"></MudIconButton>
+                </MudTooltip>
+            </MudButtonGroup>
+        </MudTd>
+        <MudTd DataLabel="Ime">@context.Alias</MudTd>
+        <MudTd DataLabel="Atribut">@context.AttributeName</MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="@(new int[] { 5, 10, 20, 100 })" RowsPerPageString="Število vrstic na stran:" InfoFormat="{first_item}-{last_item} od {all_items}" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    [Parameter]
+    public List<string> allAliases {get; set;} // pub ref
+    [Parameter]
+    public List<string> allAttributes { get; set; } // pub ref
+    [Parameter]
+    public List<AttributeMap> mappedPairs { get; set; } // pub ref
+
+    private string selectedAlias;
+    private string selectedAttribute;
+
+    private MudForm formForMappingSelection;
+
+    private void AddMapping()
+    {
+        formForMappingSelection.Validate();
+
+        if (formForMappingSelection.IsValid)
+        {
+            mappedPairs.Add(new AttributeMap(selectedAlias, selectedAttribute));
+            selectedAlias = selectedAttribute = null;
+        }
+    }
+
+    private void RemoveMapping(string alias)
+    {
+        mappedPairs.RemoveAll(x => x.Alias == alias);
+    }
+}

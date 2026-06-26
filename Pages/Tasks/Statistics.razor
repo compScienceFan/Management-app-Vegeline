@@ -1,0 +1,248 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Tasks.Statistics)]
+
+@inject TaskServiceImpl TaskService
+@inject IDialogService DialogService
+
+@using ApexCharts;
+@*Both libraries have Color Struct. We need to set explicit naming, so they are not ambiguous*@
+@using Color = MudBlazor.Color;
+
+@attribute [Authorize(Roles = "User")]
+
+<Component_MyPageLoader PageLoaded="@statisticsLoaded" LoadingText="Poteka obdelava statistike preteklih opravil"
+                        TooltipRefreshText="Osveži diagrame" OnRefreshClicked="PopulateChartDataAsync">
+    <PageContent>
+        <MudButtonGroup Class="mb-5" OverrideStyles="false">
+            <MudButton Color="Color.Primary" Variant="@(buttons[buttonNames[1]] == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => OnButtonPressed(buttonNames[1]))">@buttonNames[1]</MudButton>
+            <MudButton Color="Color.Primary" Variant="@(buttons[buttonNames[2]] == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => OnButtonPressed(buttonNames[2]))">@buttonNames[2]</MudButton>
+            <MudButton Color="Color.Primary" Variant="@(buttons[buttonNames[3]] == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => OnButtonPressed(buttonNames[3]))">@buttonNames[3]</MudButton>
+            <MudButton Color="Color.Primary" Variant="@(buttons[buttonNames[4]] == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => OnButtonPressed(buttonNames[4]))">@buttonNames[4]</MudButton>
+            <MudButton Color="Color.Primary" Variant="@(buttons[buttonNames[0]] == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => OnButtonPressed(buttonNames[0]))">@buttonNames[0]</MudButton>
+        </MudButtonGroup>
+
+        @if (taskStatistics.MoreThanZeroTasksInSample)
+        {
+            <MudGrid Class="mb-5">
+                <MudItem xl="4" xs="12">
+                    <MudCard>
+                        <MudCardHeader>
+                            <MudText Typo="Typo.h6">Stanje opravil</MudText>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudContainer Style="@Globals.ChartMaxSizeStyle_small">
+                                <ApexChart TItem="ChartData" Options='ChartData.GetChartOptions()'>
+                                    <ApexPointSeries SeriesType="SeriesType.Bar" Name="" Color="@Globals.PrimaryColorHex"
+                                                     TItem="ChartData" Items="dataTaskStatuses"
+                                                     XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                </ApexChart>
+                            </MudContainer>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+                <MudItem xl="4" xs="12">
+                    <MudCard>
+                        <MudCardHeader>
+                            <MudText Typo="Typo.h6">Najdaljši čas zagona</MudText>
+                            <MudSpacer />
+                            <MudButtonGroup OverrideStyles="false">
+                                <MudTooltip Text="@buttonNames2[0]">
+                                    <MudIconButton Color="Color.Primary" Icon="@Icons.Filled.PieChart" Variant="@(showTableForLongestRunningTasks == false ? Variant.Filled : Variant.Outlined)" OnClick="(() => showTableForLongestRunningTasks = false)"></MudIconButton>
+                                </MudTooltip>
+                                <MudTooltip Text="@buttonNames2[1]">
+                                    <MudIconButton Color="Color.Primary" Icon="@Icons.Filled.TableView" Variant="@(showTableForLongestRunningTasks == true ? Variant.Filled : Variant.Outlined)" OnClick="(() => showTableForLongestRunningTasks = true)"></MudIconButton>
+                                </MudTooltip>
+                            </MudButtonGroup>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudContainer Style="@Globals.PieChartMaxSizeStylePie_small">
+                                @if (dataLongestRunningTimes.Count == 0)
+                                {
+                                    <MudAlert Severity="Severity.Info">Diagrama ni mogoče prikazati, saj nima podatkov.</MudAlert>
+                                }
+                                else
+                                {
+                                    @if (showTableForLongestRunningTasks)
+                                    {
+                                        <MudTable Items="@tableDataLongestRunningTimes">
+                                            <HeaderContent>
+                                                <MudTh>Vrsta</MudTh>
+                                                <MudTh>Čas trajanja</MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate>
+                                                <MudTd DataLabel="Vrsta">@context.Key</MudTd>
+                                                <MudTd DataLabel="Čas trajanja">@context.Value</MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                    }
+                                    else
+                                    {
+                                        <ApexChart TItem="ChartData" Options='ChartData.GetChartOptionsAdditionalColors("h", true)'>
+                                            <ApexPointSeries SeriesType="SeriesType.Pie"
+                                                             TItem="ChartData" Items="dataLongestRunningTimes"
+                                                             XValue="@(x => x.Label)" YValue="@(x => x.ValueDividedBy3600)" />
+                                        </ApexChart>
+                                    }
+                                }
+                            </MudContainer>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+                <MudItem xl="4" xs="12">
+                    <MudCard>
+                        <MudCardHeader>
+                            <MudText Typo="Typo.h6">Porazdelitev ukazov</MudText>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudContainer Style="@Globals.PieChartMaxSizeStylePie_small">
+                                @if (dataCommandDistribution.Count == 0)
+                                {
+                                    <MudAlert Severity="Severity.Info">Diagrama ni mogoče prikazati, saj nima podatkov.</MudAlert>
+                                }
+                                else
+                                {
+                                    <ApexChart TItem="ChartData" Options='ChartData.GetChartOptionsAdditionalColors()'>
+                                        <ApexPointSeries SeriesType="SeriesType.Pie"
+                                                         TItem="ChartData" Items="dataCommandDistribution"
+                                                         XValue="@(x => x.Label)" YValue="@(x => x.Value)" />
+                                    </ApexChart>
+                                }
+                            </MudContainer>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            </MudGrid>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info">Statistike ni mogoče prikazati, saj ni podatkov za izbrano časovno obdobje.</MudAlert>
+        }
+    </PageContent>
+</Component_MyPageLoader>
+
+@code{
+    private static readonly string[] buttonNames = new[] { "Skupno", "Zadnja ura", "Zadnji dan", "Zadnji teden", "Zadnji mesec" };
+    private Dictionary<string, bool> buttons;
+    private string currentPressedButton;
+
+    private bool statisticsLoaded;
+    private TaskStatistics taskStatistics;
+
+    private bool showTableForLongestRunningTasks = false;
+    private static readonly string[] buttonNames2 = new[] { "Prikaži diagram", "Prikaži tabelo" };
+
+    private List<ChartData> dataLongestRunningTimes;
+    private List<ChartData> dataTaskStatuses;
+    private List<ChartData> dataCommandDistribution;
+
+    private Dictionary<string, string> tableDataLongestRunningTimes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        buttons = new()
+        {
+            { buttonNames[0], false },
+            { buttonNames[1], false },
+            { buttonNames[2], true },
+            { buttonNames[3], false },
+            { buttonNames[4], false }
+        };
+        currentPressedButton = buttons.Where(t => t.Value).First().Key;
+
+        await PopulateChartDataAsync();
+    }
+
+    private async Task OnButtonPressed(string name)
+    {
+        buttons[currentPressedButton] = false;
+        buttons[name] = true;
+
+        currentPressedButton = name;
+
+        await PopulateChartDataAsync();
+    }
+
+    private async Task PopulateChartDataAsync()
+    {
+        statisticsLoaded = false;
+
+        var statisticsTimeSpan = currentPressedButton switch
+        {
+            "Skupno" => TaskStatisticsTimeSpan.All,
+            "Zadnja ura" => TaskStatisticsTimeSpan.LastHour,
+            "Zadnji dan" => TaskStatisticsTimeSpan.LastDay,
+            "Zadnji teden" => TaskStatisticsTimeSpan.LastWeek,
+            "Zadnji mesec" => TaskStatisticsTimeSpan.LastMonth,
+            _ => throw new NotImplementedException("Button option (for TaskStatisticsTimeSpan) not implemented")
+        };
+        taskStatistics = await TaskService.HistoryStatisticsAsync(statisticsTimeSpan);
+
+        if (taskStatistics.MoreThanZeroTasksInSample)
+        {
+            PopulateDataForLongestRunningTimes();
+            PopulateDataForTaskStatuses();
+            PopulateDataForCommandDistribution();
+        }
+
+        statisticsLoaded = true;
+    }
+
+    private string TimeSpanToStringWithBiggestNonZeroUnit(TimeSpan timeSpan)
+    {
+        if (timeSpan.Days > 0)
+            return $"{timeSpan.TotalDays.ToString("0.0")} dni";
+        else if (timeSpan.Hours > 0)
+            return $"{timeSpan.TotalHours.ToString("0.0")} h";
+        else if (timeSpan.Minutes > 0)
+            return $"{timeSpan.TotalMinutes.ToString("0.0")} min";
+        else if (timeSpan.Seconds > 0)
+            return $"{timeSpan.TotalSeconds.ToString("0.0")} s";
+        else
+            return $"{timeSpan.TotalMilliseconds.ToString("0.0")} ms";
+    }
+
+    private void PopulateDataForLongestRunningTimes()
+    {
+        var lidarLongestRunTime = taskStatistics.LidarStatistics.longestRunningTime;
+        var vegetationLongestRunTime = taskStatistics.VegetationStatistics.longestRunningTime;
+        var assesmentLongestRunTime = taskStatistics.AssessmentStatistics.longestRunningTime;
+
+        dataLongestRunningTimes = new();
+        tableDataLongestRunningTimes = new();
+
+        if (lidarLongestRunTime.HasValue)
+        {
+            dataLongestRunningTimes.Add(new("Predobdelava snemanj", Convert.ToInt64(lidarLongestRunTime.Value.TotalSeconds)));
+            tableDataLongestRunningTimes.Add("Predobdelava snemanj", TimeSpanToStringWithBiggestNonZeroUnit(lidarLongestRunTime.Value));
+        }
+        if (vegetationLongestRunTime.HasValue)
+        {
+            dataLongestRunningTimes.Add(new("Vegetacija in napoved rasti", Convert.ToInt64(vegetationLongestRunTime.Value.TotalSeconds)));
+            tableDataLongestRunningTimes.Add("Vegetacija in napoved rasti", TimeSpanToStringWithBiggestNonZeroUnit(vegetationLongestRunTime.Value));
+        }
+        if (assesmentLongestRunTime.HasValue)
+        {
+            dataLongestRunningTimes.Add(new("Ocena ogroženosti", Convert.ToInt64(assesmentLongestRunTime.Value.TotalSeconds)));
+            tableDataLongestRunningTimes.Add("Ocena ogroženosti", TimeSpanToStringWithBiggestNonZeroUnit(assesmentLongestRunTime.Value));
+        }
+    }
+
+    private void PopulateDataForTaskStatuses()
+    {
+        dataTaskStatuses = new()
+        {
+            new("Uspešna", taskStatistics.NumberSucceeded),
+            new("Neuspešna", taskStatistics.NumberFailed),
+            new("Sesuta", taskStatistics.NumberCrashed),
+            new("Prekinjena", taskStatistics.NumberTerminated)
+        };
+    }
+
+    private void PopulateDataForCommandDistribution()
+    {
+        dataCommandDistribution = new();
+        foreach (var pair in taskStatistics.SubTaskDistribution)
+        {
+            dataCommandDistribution.Add(new(pair.Key, pair.Value));
+        }
+    }
+}

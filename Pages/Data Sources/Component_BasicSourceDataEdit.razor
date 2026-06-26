@@ -1,0 +1,793 @@
+﻿@inject DataSourceServiceImpl sourceService
+@inject ISnackbar Snackbar
+@inject IsuvInstance IsuvInstance
+
+<MudOverlay @bind-Visible="overlayLoadingVisible" LightBackground="true" AutoClose="false">
+    <MudStack AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.body1">Poteka nalaganje izbir</MudText>
+        <MudProgressCircular Size="Size.Medium" Color="Color.Primary" Indeterminate="true" />
+    </MudStack>
+</MudOverlay>
+
+@if (Source.LastError != null)
+{
+    <MudCard Class="mt-5">
+        <MudCardContent>
+            <MudGrid>
+                <MudItem md="8" xs="12" Class="d-flex flex-wrap align-center">
+                    <MudAlert Class="mt-1 mb-5" Severity="Severity.Error">
+                        Napaka pri dostopu vira: @Source.LastError
+                    </MudAlert>
+                </MudItem>
+            </MudGrid>
+        </MudCardContent>
+    </MudCard>
+}
+
+<MudCard Class="mt-5">
+    <MudCardContent>
+        <MudForm @ref="form">
+            <MudGrid>
+                <MudItem lg="4" md="8" xs="12">
+                    <MudTextField @bind-Value="Source.Name" Label="Ime" Variant="Variant.Text"
+                                  Immediate="true" Clearable="true"
+                                  Required="true" RequiredError="@Globals.FieldError" />
+                </MudItem>
+                <MudItem lg="4" md="8" xs="12">
+                    <MudSelect T="SourceType" Variant="Variant.Outlined" Label="Vrsta" Value="Source.SourceType" ValueChanged="OnSelectChanged_SourceType">
+                        @foreach(var option in Enum.GetValues(typeof(SourceType)).Cast<SourceType>())
+                        { 
+                            <MudSelectItem Value="option">@option.ToString()</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem md="8" xs="12">
+                    <MudTextField @bind-Value="Source.Description" Lines="6" Label="Opis" Variant="Variant.Outlined"
+                                  Immediate="true" Clearable="true"
+                                  Required="true" RequiredError="@Globals.FieldError" />
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+</MudCard>
+
+<MudCard Class="mt-5">
+    <MudCardHeader>
+        <MudGrid>
+            <MudItem lg="4" md="8" xs="12">
+                <MudSelect T="ConnectionType" Variant="Variant.Outlined" Label="Vrsta povezave" Value="Source.SourceConnectionType" ValueChanged="OnSelectChanged_SourceConectionType">
+                    <MudSelectItem Value="ConnectionType.ArcGisRestServices">@ConnectionType.ArcGisRestServices</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.Database">@ConnectionType.Database</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.File">@ConnectionType.File</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.Url">@ConnectionType.Url</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.Wfs">@ConnectionType.Wfs</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudCardHeader>
+    <MudCardContent>
+        <MudGrid>
+            @if (Source.SourceConnection.GetType() == typeof(DatabaseConnection))
+            {
+                <MudItem md="8" xs="12">
+                    <MudAutocomplete T="string" Value="field11" ValueChanged="OnDatabaseChanged" OnBlur="OnDatabaseBlured" Label="@label11"
+                                     SearchFunc="((value) => GenerateAutocompleteOptions(preloadedOptions, value))"
+                                     ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null" />
+                </MudItem>
+                <MudItem md="8" xs="12">
+                    <MudAutocomplete T="string" Value="field12" ValueChanged="OnSchemaChanged" OnBlur="OnSchemaBlured" Label="@label12" Disabled="@(string.IsNullOrEmpty(field11))"
+                                     SearchFunc="((value) => GenerateAutocompleteOptions(schemaPreloadedOptions, value))"
+                                     ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null"
+                                     @ref="autocompleteRef_schema" />
+                </MudItem>
+                <MudItem md="8" xs="12">
+                    <MudAutocomplete T="string" @bind-Value="field13" Label="@label13" Disabled="@(string.IsNullOrEmpty(field12))"
+                                     SearchFunc="((value) => GenerateAutocompleteOptions(tablePreloadedOptions, value))"
+                                     ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null"
+                                     @ref="autocompleteRef_table" />
+                </MudItem>
+            }
+            else
+            {
+                <MudItem md="8" xs="12">
+                    @if (Source.SourceConnection.GetType() == typeof(ArcGisConnection))
+                    {
+                        <MudAutocomplete T="string" Value="field11" ValueChanged="OnArcgisUrlChanged" OnBlur="OnArcgisUrlBlured" Label="@label11"
+                                         SearchFunc="((value) => GenerateAutocompleteOptions(preloadedOptions, value))"
+                                         ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null" />
+                    }
+                    else if (Source.SourceConnection.GetType() == typeof(FileConnection))
+                    {
+                        <MudAutocomplete T="string" Value="field11" ValueChanged="OnAutocompleteChanged_Filename" Label="@label11"
+                                            SearchFunc="((value) => GenerateAutocompleteOptions(preloadedOptions, value))"
+                                            ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null" />
+                    }
+                    else
+                    {
+                        <MudTextField @bind-Value="field11" Label="@label11" Variant="Variant.Text"
+                                        Immediate="true" Clearable="true" />
+                    }
+                </MudItem>
+                <MudItem md="8" xs="12">
+                    @if (Source.SourceConnection.GetType() == typeof(ArcGisConnection))
+                    {
+                        <MudAutocomplete T="string" @bind-Value="field12" Label="@label12" Disabled="@(string.IsNullOrEmpty(field11))"
+                                         SearchFunc="((value) => GenerateAutocompleteOptions(layerPreloadedOptions, value))"
+                                         ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null"
+                                         @ref="autocompleteRef_layer" />
+                    }
+                    else if (Source.SourceConnection.GetType() == typeof(FileConnection))
+                    {
+                        <MudTextField @bind-Value="field12" Label="@label12" Variant="Variant.Text"
+                                      Disabled="true" ReadOnly="true" Immediate="true" />
+                    }
+                    else
+                    {
+                        <MudTextField @bind-Value="field12" Label="@label12" Variant="Variant.Text"
+                                      Immediate="true" Clearable="true" />
+                    }
+                </MudItem>
+            }
+        </MudGrid>
+    </MudCardContent>
+</MudCard>
+
+<MudCard Class="mt-5">
+    <MudCardHeader>
+        <MudGrid>
+            <MudItem lg="4" md="8" xs="12">
+                <MudSelect T="ConnectionType" Variant="Variant.Outlined" Label="Vrsta replikacije" Value="Source.TargetConnectionType" ValueChanged="OnSelectChanged_TargetConectionType">
+                    <MudSelectItem Value="ConnectionType.None">@ConnectionType.None</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.Database">@ConnectionType.Database</MudSelectItem>
+                    <MudSelectItem Value="ConnectionType.File">@ConnectionType.File</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudCardHeader>
+    <MudCardContent>
+        @if (Source.TargetConnection is null)
+        {
+            <MudCard Class="mt-5">
+                <MudAlert Severity="Severity.Info">Vrsta replikacije ni izbrana</MudAlert>
+            </MudCard>
+        }
+        else
+        {
+            <MudGrid>
+                @if (Source.TargetConnection.GetType() == typeof(DatabaseConnection))
+                {
+                    <MudItem md="8" xs="12">
+                        <MudAutocomplete T="string" Value="field21" ValueChanged="OnDatabaseChanged_replication" OnBlur="OnDatabaseBlured_replication" Label="@label21"
+                                         SearchFunc="((value) => GenerateAutocompleteOptions(preloadedOptions_replication, value))"
+                                         ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null" />
+                    </MudItem>
+                    <MudItem md="8" xs="12">
+                        <MudAutocomplete T="string" Value="field22" ValueChanged="OnSchemaChanged_replication" OnBlur="OnSchemaBlured_replication" Label="@label22" Disabled="@(string.IsNullOrEmpty(field21))"
+                                         SearchFunc="((value) => GenerateAutocompleteOptions(schemaPreloadedOptions_replication, value))"
+                                         ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null"
+                                         @ref="autocompleteRef_schemaReplication" />
+                    </MudItem>
+                    <MudItem md="8" xs="12">
+                        <MudAutocomplete T="string" @bind-Value="field23" Label="@label23" Disabled="@(string.IsNullOrEmpty(field22))"
+                                         SearchFunc="((value) => GenerateAutocompleteOptions(tablePreloadedOptions_replication, value))"
+                                         ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="true" Clearable="true" MaxItems="null"
+                                         @ref="autocompleteRef_tableReplication" />
+                    </MudItem>
+                }
+                else
+                {
+                    <MudItem md="8" xs="12">
+                        <MudTextField Value="@($"replication/{Source.Name}.gpkg")" Label="@label21" Variant="Variant.Text"
+                                      Disabled="true" ReadOnly="true" Immediate="true"/>
+                    </MudItem>
+                    <MudItem md="8" xs="12">
+                        <MudTextField Value="@("Geopackage")" Label="@label22" Variant="Variant.Text"
+                                      Disabled="true" ReadOnly="true" Immediate="true"/>
+                    </MudItem>
+                }
+
+                <MudItem md="8" xs="12" Class="d-flex flex-wrap align-center">
+                    <MudText Typo="Typo.subtitle1" Class="mr-5 mt-7">Avtomatsko osveževanje: </MudText>
+                    <MudSwitch Class="mr-5 mt-7" T="bool" Color="Color.Primary"
+                               Checked="@(Source.RefreshSpan is not null)" CheckedChanged="OnRefreshSpanSwitchChanged"/>
+                    <MudNumericField Disabled="@(Source.RefreshSpan is null)" ReadOnly="@(Source.RefreshSpan is null)" Style="max-width:250px"
+                                     @bind-Value="Source.RefreshSpan" Label="Število dni (npr. 30 ali 60)" Min="1" Max="300" />
+                </MudItem>
+
+                @if (LastUpdateVisible)
+                {
+                    <MudItem md="8" xs="12" Class="d-flex flex-wrap align-center mt-1 mb-5">
+                        <MudText Typo="Typo.subtitle1" Class="mr-2">Osveženo dne: </MudText>
+                        @if (Source.LastUpdate.Year == 1)
+                        {
+                            <MudChip Color="Color.Dark">Nikoli</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip Color="Color.Info">@Source.LastUpdate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudChip>
+                        }
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudCardContent>
+</MudCard>
+
+
+@code {
+    // If parameters aren't specified in parent component, they are initialized to defualt values (enums to first option (can be None))
+    [Parameter]
+    public DataSource Source { get; set; }
+    [Parameter]
+    public EventCallback OnSourceTypeChanged { get; set; }
+
+    [Parameter]
+    public bool LastUpdateVisible { get; set; } = true;
+
+    private MudForm form { get; set; }
+
+    private string field11, field12, field13,
+                    field21, field22, field23;
+    private string label11, label12, label13,
+                    label21, label22, label23;
+
+    private IEnumerable<string> preloadedOptions = Enumerable.Empty<string>();
+    private IEnumerable<string> layerPreloadedOptions = Enumerable.Empty<string>();
+    private IEnumerable<string> schemaPreloadedOptions = Enumerable.Empty<string>();
+    private IEnumerable<string> tablePreloadedOptions = Enumerable.Empty<string>();
+
+    private IEnumerable<string> preloadedOptions_replication = Enumerable.Empty<string>();
+    private IEnumerable<string> schemaPreloadedOptions_replication = Enumerable.Empty<string>();
+    private IEnumerable<string> tablePreloadedOptions_replication = Enumerable.Empty<string>();
+
+    private bool isAutocompleteChanged_arcgisUrl, isAutocompleteChanged_database, isAutocompleteChanged_schema, isAutocompleteChanged_databaseReplication, isAutocompleteChanged_schemaReplication;
+
+    // Needed to call force rerender method to clear fields if previous selections (which they depend on) are empty
+    private MudAutocomplete<string> autocompleteRef_layer, autocompleteRef_schema, autocompleteRef_table, autocompleteRef_schemaReplication, autocompleteRef_tableReplication;
+
+    private bool overlayLoadingVisible = false;
+
+    protected override void OnParametersSet()
+    {
+        // Need to set default object and type for source connection (if not already populated) since None type isn't allowed
+        Source.SourceConnection ??= new ArcGisConnection();
+        if (Source.SourceConnectionType == ConnectionType.None)
+            Source.SourceConnectionType = ConnectionType.ArcGisRestServices;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Need to wait until UI components are rendered, to (manually) initialize supportive text fields (filenames, databases etc.) for source and target connection
+        if (firstRender)
+        {
+            await OnSelectChanged_SourceConectionType(Source.SourceConnectionType);
+
+            if (Source.TargetConnection is not null)
+                await OnSelectChanged_TargetConectionType(Source.TargetConnectionType);
+
+            // If DB/Arcgis source connection, preload fields for autocomplete manually
+            if (Source.SourceConnectionType == ConnectionType.Database)
+            {
+                isAutocompleteChanged_database = isAutocompleteChanged_schema = true;
+                OnDatabaseBlured(null);
+                OnSchemaBlured(null);
+            }
+            else if (Source.SourceConnectionType == ConnectionType.ArcGisRestServices)
+            {
+                isAutocompleteChanged_arcgisUrl = true;
+                OnArcgisUrlBlured(null);
+            }
+
+            // If DB target connection, preload fields for autocomplete manually
+            if (Source.TargetConnectionType == ConnectionType.Database)
+            {
+                isAutocompleteChanged_databaseReplication = isAutocompleteChanged_schemaReplication = true;
+                OnDatabaseBlured_replication(null);
+                OnSchemaBlured(null);
+            }
+
+            await InvokeAsync(() => StateHasChanged());
+            await Task.Delay(1);
+        }
+    }
+
+    private void OnSelectChanged_SourceType(SourceType value)
+    {
+        Source.SourceType = value;
+
+        /* Alias and AttributeMap depend on sourceType,
+        notify parent component to reset them */
+        if (OnSourceTypeChanged.HasDelegate)
+            OnSourceTypeChanged.InvokeAsync();
+    }
+
+    private async Task PreloadOptions(ConnectionType connectionType)
+    {
+        overlayLoadingVisible = true;
+        await Task.Delay(1);
+
+        if(connectionType == ConnectionType.ArcGisRestServices)
+        {
+            preloadedOptions = await sourceService.GetArcgisUrlListAsync();
+            schemaPreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+            tablePreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+        }
+        else if(connectionType == ConnectionType.Database)
+        {
+            preloadedOptions = (await sourceService.GetDatabasesAsync()).Select(x => x.Name);
+        }
+        else if(connectionType == ConnectionType.File)
+        {
+            preloadedOptions = sourceService.GetFilenameSuggestions();
+            schemaPreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+            tablePreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+        }
+        else
+        {
+            preloadedOptions = schemaPreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+        }
+
+        overlayLoadingVisible = false;
+        StateHasChanged();
+    }
+
+    private async Task PreloadOptions_replication(ConnectionType connectionType)
+    {
+        overlayLoadingVisible = true;
+
+        if(connectionType == ConnectionType.Database)
+        {
+            preloadedOptions_replication = (await sourceService.GetDatabasesAsync()).Select(x => x.Name);
+        }
+        else
+        {
+            preloadedOptions_replication = schemaPreloadedOptions_replication = tablePreloadedOptions_replication = Enumerable.Empty<string>();
+        }
+
+        overlayLoadingVisible = false;
+        StateHasChanged();
+    }
+
+    private Task<IEnumerable<string>> GenerateAutocompleteOptions(IEnumerable<string> options, string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return Task.FromResult(options);
+
+        return Task.FromResult(options.Where(x => x.Contains(value, StringComparison.InvariantCultureIgnoreCase)));
+    }
+
+    private void OnArcgisUrlChanged(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            layerPreloadedOptions = Enumerable.Empty<string>();
+            field12 = null;
+            autocompleteRef_layer.ForceRender(true);
+        }
+        else
+            isAutocompleteChanged_arcgisUrl = field11 != value;
+
+        field11 = value;
+    }
+
+    private async void OnArcgisUrlBlured(FocusEventArgs args)
+    {
+        if (!string.IsNullOrEmpty(field11) && isAutocompleteChanged_arcgisUrl)
+        {
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            // Preload autocomplete options for layer
+            try
+            {
+                layerPreloadedOptions = sourceService.GetArcGisLayerList(field11);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, "Exception at service method GetArcGisLayerList()");
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                layerPreloadedOptions = Enumerable.Empty<string>();
+            }
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+
+            isAutocompleteChanged_arcgisUrl = false; // Stop preloading in next calls (if OnChanged method wasn't called)
+        }
+    }
+
+    private void OnDatabaseChanged(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            schemaPreloadedOptions = tablePreloadedOptions = Enumerable.Empty<string>();
+            field12 = field13 = null;
+            autocompleteRef_schema.ForceRender(true);
+            autocompleteRef_table.ForceRender(true);
+        }
+        else
+            isAutocompleteChanged_database = field11 != value;
+
+        field11 = value;
+    }
+    
+    private async void OnDatabaseBlured(FocusEventArgs args)
+    {
+        if (!String.IsNullOrEmpty(field11) && isAutocompleteChanged_database)
+        {   
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            // Preload autocomplete options for schema
+            try
+            {
+                schemaPreloadedOptions = await sourceService.GetDatabaseSchemaAsync(field11);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, "Exception at service method GetDatabaseSchema()");
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                schemaPreloadedOptions = Enumerable.Empty<string>();
+            }
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+
+            isAutocompleteChanged_database = false; // Stop preloading in next calls (if OnChanged method wasn't called)
+        }
+    }
+
+    private void OnSchemaChanged(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            tablePreloadedOptions = Enumerable.Empty<string>();
+            field13 = null;
+            autocompleteRef_table.ForceRender(true);
+        }
+        else
+            isAutocompleteChanged_schema = field12 != value;
+
+        field12 = value;
+    }
+    
+    private async void OnSchemaBlured(FocusEventArgs args)
+    {
+        if (!String.IsNullOrEmpty(field12) && isAutocompleteChanged_schema)
+        {
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            // Preload autocomplete options for table
+            try
+            {
+                tablePreloadedOptions = await sourceService.GetDatabaseSchemaTablesAsync(field11, field12);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, "Exception at service method GetDatabaseSchemaTables()");
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                tablePreloadedOptions = Enumerable.Empty<string>();
+            }
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+
+            isAutocompleteChanged_schema = false; // Stop preloading in next calls (if OnChanged method wasn't called)
+        }
+    }
+
+    private void OnDatabaseChanged_replication(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            schemaPreloadedOptions_replication = tablePreloadedOptions_replication = Enumerable.Empty<string>();
+            field22 = field23 = null;
+            autocompleteRef_schemaReplication.ForceRender(true);
+            autocompleteRef_tableReplication.ForceRender(true);
+        }
+        else
+            isAutocompleteChanged_databaseReplication = field21 != value;
+
+        field21 = value;
+    }
+    
+    private async void OnDatabaseBlured_replication(FocusEventArgs args)
+    {
+        if (!String.IsNullOrEmpty(field21) && isAutocompleteChanged_databaseReplication)
+        {
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            // Preload autocomplete options for schema
+            try
+            {
+                schemaPreloadedOptions_replication = await sourceService.GetDatabaseSchemaAsync(field21);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, "Exception at service method GetDatabaseSchema()");
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                schemaPreloadedOptions_replication = Enumerable.Empty<string>();
+            }
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+
+            isAutocompleteChanged_databaseReplication = false; // Stop preloading in next calls (if OnChanged method wasn't called)
+        }
+    }
+
+    private void OnSchemaChanged_replication(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            tablePreloadedOptions_replication = Enumerable.Empty<string>();
+            field23 = null;
+            autocompleteRef_tableReplication.ForceRender(true);
+        }
+        else
+            isAutocompleteChanged_schemaReplication = field22 != value;
+
+        field22 = value;
+    }
+    
+    private async void OnSchemaBlured_replication(FocusEventArgs args)
+    {
+        if (!String.IsNullOrEmpty(field22) && isAutocompleteChanged_schemaReplication)
+        {
+            overlayLoadingVisible = true;
+            await Task.Delay(1);
+
+            // Preload autocomplete options for table
+            try
+            {
+                tablePreloadedOptions_replication = await sourceService.GetDatabaseSchemaTablesAsync(field21, field22);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, "Exception at service method GetDatabaseSchemaTables()");
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                tablePreloadedOptions_replication = Enumerable.Empty<string>();
+            }
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+
+            isAutocompleteChanged_schemaReplication = false; // Stop preloading in next calls (if OnChanged method wasn't called)
+        }
+    }
+
+    private async Task OnSelectChanged_SourceConectionType(ConnectionType selectedValue)
+    {
+        if (selectedValue != Source.SourceConnectionType)
+        {
+            try
+            {
+                var obj = getSourceConnectionObjectFromType(selectedValue);
+                Source.SourceConnection = obj;
+                Source.SourceConnectionType = selectedValue;
+            }
+            catch (NotImplementedException notImplExc)
+            {
+                Snackbar.Add(notImplExc.Message, Severity.Error);
+                return;
+            }
+        }
+
+        InitSourceConnectionFields();
+        await PreloadOptions(selectedValue);
+    }
+
+    private async Task OnSelectChanged_TargetConectionType(ConnectionType selectedValue)
+    {
+        if (selectedValue != Source.TargetConnectionType)
+        {
+            try
+            {
+                var obj = getTargetConnectionObjectFromType(selectedValue);
+                Source.TargetConnection = obj;
+                Source.TargetConnectionType = selectedValue;
+            }
+            catch (NotImplementedException notImplExc)
+            {
+                Source.TargetConnection = null;
+                Source.TargetConnectionType = ConnectionType.None;
+                Snackbar.Add(notImplExc.Message, Severity.Error);
+            }
+        }
+
+        if (Source.TargetConnectionType == ConnectionType.None)
+            Source.RefreshSpan = null;
+
+        InitTargetConnectionFields();
+        await PreloadOptions_replication(selectedValue);
+    }
+
+    private void OnAutocompleteChanged_Filename(string filename)
+    {
+        field11 = filename;
+
+        // Set format field to extension of file
+        var ext = Path.GetExtension(filename);
+        field12 = ext switch
+        {
+            ".gpkg" => "Geopackage",
+            ".shp" => "Shapefile",
+            ".geojson" => "Geojson",
+            ".json" => "Geojson",
+            _ => ""
+        };
+    }
+
+    private void OnRefreshSpanSwitchChanged(bool isChecked)
+    {
+        if (isChecked) Source.RefreshSpan = 30;
+        else Source.RefreshSpan = null;
+    }
+
+    private object getSourceConnectionObjectFromType(ConnectionType type)
+    {
+        switch (type)
+        {
+            case ConnectionType.ArcGisRestServices: return new ArcGisConnection();
+            case ConnectionType.Wfs: return new WfsConnection();
+            case ConnectionType.Url: return new UrlConnection();
+            case ConnectionType.Database: return new DatabaseConnection();
+            case ConnectionType.File: return new FileConnection();
+            default:
+                throw new NotImplementedException("Unsupported sourceConnectionType: " + Source.SourceConnectionType);
+        }
+    }
+
+    private object getTargetConnectionObjectFromType(ConnectionType type)
+    {
+        switch (type)
+        {
+            case ConnectionType.None: return null;
+            case ConnectionType.Database: return new DatabaseConnection();
+            case ConnectionType.File: return new FileConnection();
+            default:
+                throw new NotImplementedException("Unsupported targetConnectionType: " + Source.TargetConnectionType);
+        }
+    }
+
+    private void InitSourceConnectionFields()
+    {
+        if (Source.SourceConnection.GetType() == typeof(ArcGisConnection))
+        {
+            var arcGis = Source.SourceConnection as ArcGisConnection;
+            field11 = arcGis.ServerUrl;
+            field12 = arcGis.LayerName;
+            label11 = "Url strežnika";
+            label12 = "Ime sloja";
+        }
+        else if (Source.SourceConnection.GetType() == typeof(WfsConnection))
+        {
+            var wfs = Source.SourceConnection as WfsConnection;
+            field11 = wfs.ServerUrl;
+            field12 = wfs.Format;
+            label11 = "Url strežnika";
+            label12 = "Format";
+        }
+        else if (Source.SourceConnection.GetType() == typeof(UrlConnection))
+        {
+            var url = Source.SourceConnection as UrlConnection;
+            field11 = url.ServerUrl;
+            field12 = url.Format;
+            label11 = "Url strežnika";
+            label12 = "Format";
+        }
+        else if (Source.SourceConnection.GetType() == typeof(DatabaseConnection))
+        {
+            var database = Source.SourceConnection as DatabaseConnection;
+            field11 = database.Database;
+            field12 = database.Schema;
+            field13 = database.Table;
+            label11 = "Podatkovna baza";
+            label12 = "Shema";
+            label13 = "Tabela";
+        }
+        else
+        {
+            var file = Source.SourceConnection as FileConnection;
+            field11 = file.Filename;
+            field12 = file.Format;
+            label11 = "Ime datoteke";
+            label12 = "Format";
+        }
+    }
+
+    private void InitTargetConnectionFields()
+    {
+        if (Source.TargetConnection is null)
+        {
+            field21 = field22 = field23 = "";
+            label21 = label22 = label23 = "";
+        }
+
+        else if (Source.TargetConnection.GetType() == typeof(DatabaseConnection))
+        {
+            var database = Source.TargetConnection as DatabaseConnection;
+            field21 = database.Database;
+            field22 = database.Schema;
+            field23 = database.Table;
+            label21 = "Podatkovna baza";
+            label22 = "Shema";
+            label23 = "Tabela";
+        }
+        else
+        {
+            var file = Source.TargetConnection as FileConnection;
+            label21 = "Ime datoteke";
+            label22 = "Format";
+        }
+    }
+
+    public void PopulateConnectionObjectProperties()
+    {
+        if (Source.SourceConnectionType == ConnectionType.ArcGisRestServices)
+        {
+            var arcGis = Source.SourceConnection as ArcGisConnection;
+            arcGis.ServerUrl = field11;
+            arcGis.LayerName = field12;
+        }
+        else if (Source.SourceConnectionType == ConnectionType.Wfs)
+        {
+            var wfs = Source.SourceConnection as WfsConnection;
+            wfs.ServerUrl = field11;
+            wfs.Format = field12;
+        }
+        else if (Source.SourceConnectionType == ConnectionType.Url)
+        {
+            var url = Source.SourceConnection as UrlConnection;
+            url.ServerUrl = field11;
+            url.Format = field12;
+        }
+        else if (Source.SourceConnectionType == ConnectionType.Database)
+        {
+            var database = Source.SourceConnection as DatabaseConnection;
+            database.Database = field11;
+            database.Schema = field12;
+            database.Table = field13;
+        }
+        else
+        {
+            var file = Source.SourceConnection as FileConnection;
+            file.Filename = field11;
+            file.Format = field12;
+        }
+
+        if (Source.TargetConnectionType == ConnectionType.Database)
+        {
+            var database = Source.TargetConnection as DatabaseConnection;
+            database.Database = field21;
+            database.Schema = field22;
+            database.Table = field23;
+        }
+        else if (Source.TargetConnectionType == ConnectionType.File)
+        {
+            var file = Source.TargetConnection as FileConnection;
+            // Properties are read-only (user can't change them manually)
+            file.Filename = $"replication/{Source.Name}.gpkg";
+            file.Format = "Geopackage";
+        }
+    }
+
+    public bool ValidateForm()
+    {
+        form.Validate();
+        return form.IsValid;
+    }
+
+    public void ResetFormAndFields()
+    {
+        // Clear text fields
+        Source.Name = Source.Description = "";
+        Source.SourceConnection = getSourceConnectionObjectFromType(Source.SourceConnectionType);
+        Source.TargetConnection = getTargetConnectionObjectFromType(Source.TargetConnectionType);
+
+        InitSourceConnectionFields();
+        InitTargetConnectionFields();
+    }
+}

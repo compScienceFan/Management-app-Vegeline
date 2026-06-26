@@ -1,0 +1,80 @@
+﻿@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavManager
+@inject IsuvInstance IsuvInstance 
+
+@if (autoLoginAvailable)
+{
+    @if (loginFailed)
+    {
+        <MudAlert Severity="Severity.Warning">
+            <MudContainer Class="d-flex align-center">
+                <MudText Class="mr-1">Samodejna prijava neuspešna. Za ogled strani se</MudText>
+                <MudLink Href="Users/Login">prijavite z geslom</MudLink>
+                <MudText>.</MudText>
+            </MudContainer>
+        </MudAlert>
+    }
+    else
+    {
+        <MudCard>
+            <MudCardHeader>
+                <MudText Typo="Typo.body1">Poteka poskus samodejne prijave. Prosimo počakajte na preusmeritev.</MudText>
+            </MudCardHeader>
+            <MudCardContent>
+                <MudProgressLinear Color="Color.Dark" Indeterminate="true" />
+            </MudCardContent>
+        </MudCard>
+    }
+}
+else
+{
+    <MudAlert Severity="Severity.Warning">
+        <MudContainer Class="d-flex align-center">
+            <MudText Class="mr-1">Za ogled strani se</MudText>
+            <MudLink Href="Users/Login">prijavite</MudLink>
+            <MudText>.</MudText>
+        </MudContainer>
+     </MudAlert>
+}
+
+@code {
+    private bool loginFailed = false;
+    private bool autoLoginAvailable = true;
+
+    private const string admin_username = "";
+    private const string admin_password = "";
+
+    private async Task<bool> TryLogin()
+    {
+        bool loginSuccessful = false;
+
+        // First check if Windows auth is enabled
+        if(IsuvInstance.NegotiateAuthentication)
+            loginSuccessful = await ((AuthenticationStateService)AuthenticationStateProvider).LoginAsync();
+
+        // Automatic password login only for LOCL environment
+        if (!loginSuccessful && IsuvInstance.DeploymentTier == DeploymentTier.LOCL)
+            loginSuccessful = ((AuthenticationStateService)AuthenticationStateProvider).Login(admin_username, admin_password);
+
+        return loginSuccessful;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // First check if auto login is available (to avoid token request spam)
+            autoLoginAvailable = ((AuthenticationStateService)AuthenticationStateProvider).CanTryAutoLogin;
+
+            if (autoLoginAvailable)
+                loginFailed = !(await TryLogin()); // Try to auto login
+
+            // Await a bit to signal UI change (stop loader)
+            if(loginFailed || !autoLoginAvailable)
+            {
+                await InvokeAsync(() => StateHasChanged());
+                await Task.Delay(10);
+            }
+        }
+    }
+}

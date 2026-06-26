@@ -1,0 +1,133 @@
+is_global = true
+build_property.TargetFramework = net6.0-windows10.0.18362.0
+build_property.TargetPlatformMinVersion = 10.0.18362.0
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = Isuv.ManagementApp
+build_property.RootNamespace = Isuv.ManagementApp
+build_property.ProjectDir = C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\
+build_property.RazorLangVersion = 6.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp
+build_property._RazorSourceGeneratorDebug = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/App.razor]
+build_metadata.AdditionalFiles.TargetPath = QXBwLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Configuration.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcQ29uZmlndXJhdGlvbi5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/Component_AttributeMapEdit.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXENvbXBvbmVudF9BdHRyaWJ1dGVNYXBFZGl0LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/Component_AttributeSchemaEdit.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXENvbXBvbmVudF9BdHRyaWJ1dGVTY2hlbWFFZGl0LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/Component_BasicSourceDataEdit.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXENvbXBvbmVudF9CYXNpY1NvdXJjZURhdGFFZGl0LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/DataSources.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXERhdGFTb3VyY2VzLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/Dialog_EditDataSource.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXERpYWxvZ19FZGl0RGF0YVNvdXJjZS5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Data Sources/NewDataSource.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGF0YSBTb3VyY2VzXE5ld0RhdGFTb3VyY2UucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/DiskUsage.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRGlza1VzYWdlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Index.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcSW5kZXgucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Active.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcQWN0aXZlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Dialog_FullContent.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcRGlhbG9nX0Z1bGxDb250ZW50LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Dialog_LogContentRefreshing.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcRGlhbG9nX0xvZ0NvbnRlbnRSZWZyZXNoaW5nLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Dialog_LogDetails.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcRGlhbG9nX0xvZ0RldGFpbHMucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Dialog_ProcessStatistics.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcRGlhbG9nX1Byb2Nlc3NTdGF0aXN0aWNzLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/History.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcSGlzdG9yeS5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Tasks/Statistics.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGFza3NcU3RhdGlzdGljcy5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Templates/Component_MyPageLoader.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGVtcGxhdGVzXENvbXBvbmVudF9NeVBhZ2VMb2FkZXIucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Templates/Component_MyTable.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGVtcGxhdGVzXENvbXBvbmVudF9NeVRhYmxlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/TestAutocomplete.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGVzdEF1dG9jb21wbGV0ZS5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/TestTable.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVGVzdFRhYmxlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Users/Component_AutoLogin.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVXNlcnNcQ29tcG9uZW50X0F1dG9Mb2dpbi5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Users/Login.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVXNlcnNcTG9naW4ucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Users/RoleManagement.razor]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcVXNlcnNcUm9sZU1hbmFnZW1lbnQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/_Imports.razor]
+build_metadata.AdditionalFiles.TargetPath = X0ltcG9ydHMucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Shared/MainLayout.razor]
+build_metadata.AdditionalFiles.TargetPath = U2hhcmVkXE1haW5MYXlvdXQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = b-juzwl2p4qq
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Shared/NavMenu.razor]
+build_metadata.AdditionalFiles.TargetPath = U2hhcmVkXE5hdk1lbnUucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = b-185kxizfef
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/Error.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRXJyb3IuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Nejc/source/repos/vegetacija/Isuv.ManagementApp/Pages/_Host.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcX0hvc3QuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 

@@ -1,0 +1,50 @@
+﻿@inject TaskServiceImpl TaskService
+
+@implements IDisposable
+
+@using System.Timers;
+
+<MudDialog DisableSidePadding="true">
+    <DialogContent>
+        <MudContainer Style="@Globals.FixedHeightScrollStyle">
+            <MudText Style="white-space: pre-wrap;">@content</MudText>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance MudDialog { get; set; }
+    [Parameter]
+    public Guid TaskId { get; set; }
+
+    private string content;
+    private long fileSize = 0;
+
+    private Timer timer;
+
+    protected async override Task OnInitializedAsync()
+    {
+        timer = new Timer(Globals.TimerPeriod);
+        timer.Elapsed += async (sender, e) => await UpdateContentAsync();
+        timer.Enabled = true;
+
+        await UpdateContentAsync();
+    }
+
+    private async Task UpdateContentAsync()
+    {
+        string newContent;
+        (newContent, fileSize) = await TaskService.GetLogFileAsync(TaskId, fileSize);
+
+        content += newContent;
+
+        await InvokeAsync(() => StateHasChanged());
+    }
+
+    public void Dispose()
+    {
+        timer?.Stop();
+        timer = null;
+    }
+}

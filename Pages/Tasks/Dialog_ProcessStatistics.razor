@@ -1,0 +1,93 @@
+﻿@inject TaskServiceImpl TaskService
+
+@using ApexCharts;
+@using System.Timers;
+
+@implements IDisposable
+ 
+<MudDialog DisableSidePadding="true">
+    <DialogContent>
+        @if (processNotFound)
+        {
+            <MudAlert Severity="Severity.Info">Proces ne obstaja ali je končan</MudAlert>
+        }
+        else
+        {
+            <MudContainer Style="@Globals.FixedHeightScrollStyle">
+                <MudContainer Style="@Globals.ChartMaxSize_dialog">
+                    <ApexChart @ref="chartRamUsage" TItem="ChartData" Options='ChartData.GetChartOptions("MB")'>
+                        <ApexPointSeries SeriesType="SeriesType.Bar" Name="@($"Proces {Process.Id.ToString()}")" Color="@Globals.PrimaryColorHex"
+                                         TItem="ChartData" Items="chartDataRam"
+                                         XValue="@(x => x.Label)" YValue="@(x => x.ValueMega)" />
+                    </ApexChart>
+                </MudContainer>
+
+                <MudContainer>
+                    <MudDivider />
+
+                    <MudList Class="mb-5">
+                        <MudListItem>@($"Število niti: {Process.Threads}")</MudListItem>
+                        <MudListItem>@($"Id procesa: {Process.Id}")</MudListItem>
+                    </MudList>
+                </MudContainer>
+            </MudContainer>
+        }
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance MudDialog { get; set; }
+    [Parameter]
+    public ProcessInfo Process { get; set; }
+
+    private bool processNotFound = false;
+
+    private ApexChart<ChartData> chartRamUsage;
+    private List<ChartData> chartDataRam;
+
+    private Timer timer;
+
+    protected override void OnInitialized()
+    {
+        chartDataRam = new()
+        {
+            new("Pomnilnik", Process.PrivateMemorySize64),
+            new("Deljen pomnilnik", Process.WorkingSet64),
+            new("Najvišja poraba", Process.PeakWorkingSet64)
+        };
+
+        timer = new Timer(Globals.TimerPeriod);
+        timer.Elapsed += async (sender, e) => await UpdateChartSeriesAsync();
+        timer.Enabled = true;
+    }
+
+    public void Dispose()
+    {
+        timer?.Stop();
+        timer = null;
+    }
+
+    private async Task UpdateChartSeriesAsync()
+    {
+        if(Process is not null)
+            Process = TaskService.GetProcessInfo(Process.Id);
+
+        if (Process is null)
+        {
+            processNotFound = true;
+        }
+        else
+        {
+            processNotFound = false;
+            chartDataRam[0].Value = Process.PrivateMemorySize64;
+            chartDataRam[1].Value = Process.WorkingSet64;
+            chartDataRam[2].Value = Process.PeakWorkingSet64;
+
+            await InvokeAsync(StateHasChanged);
+            await chartRamUsage.UpdateSeriesAsync(true);
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+}

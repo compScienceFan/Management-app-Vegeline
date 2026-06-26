@@ -1,0 +1,9 @@
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.csproj.AssemblyReference.cache
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.AssemblyInfoInputs.cache
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.AssemblyInfo.cs
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.csproj.CoreCompileInputs.cache
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.RazorAssemblyInfo.cache
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\Isuv.ManagementApp.RazorAssemblyInfo.cs
+C:\Users\Nejc\source\repos\vegetacija\Isuv.ManagementApp\obj\x64\Debug\net6.0-windows10.0.18362.0\EFCoreSqlServerNetTopologySuite.cs

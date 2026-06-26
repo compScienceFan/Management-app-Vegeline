@@ -1,0 +1,78 @@
+﻿@using System.Security.Claims
+
+@inject IsuvInstance IsuvInstance
+@inherits LayoutComponentBase
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<MudThemeProvider Theme="VegelineTheme" IsDarkMode="@_darkMode" />
+<MudDialogProvider FullWidth="true"
+                   MaxWidth="MaxWidth.Large"
+                   CloseButton="true"
+                   DisableBackdropClick="false"
+                   NoHeader="false"
+                   Position="DialogPosition.Center" />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => DrawerToggle())" />
+        <MudSpacer />
+        <MudContainer Class="d-flex justify-end align-center">
+        <MudTooltip Text="Preklopi med temno in svetlo temo">
+            <MudToggleIconButton @bind-Toggled="_darkMode" Size="Size.Large" Class="mr-5"
+                                Icon="@Icons.Filled.DarkMode" Color="Color.Info"
+                                ToggledIcon="@Icons.Filled.LightMode" ToggledColor="Color.Info"/>
+        </MudTooltip>
+            <AuthorizeView>
+                <Authorized>
+                    <MudText Class="mud-theme-primary">Prijavljeni kot uporabnik:</MudText>
+                    <MudButton Link="Users/Login" Style="@($"color:{Colors.LightBlue.Lighten4};")">@getLoggedUserNameAndRoleStr(context.User)</MudButton>
+                </Authorized>
+                <NotAuthorized>
+                    <MudButton Link="Users/Login" EndIcon="@Icons.Filled.Login" Color="Color.Inherit">Prijava</MudButton>    
+                </NotAuthorized>
+            </AuthorizeView>
+        </MudContainer>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="1">
+        <MudDrawerHeader Class="mb-5">
+            <MudImage Src="@($"{IsuvInstance.ManagementAppBaseEndpoint}Logo.png")" Width="200" ObjectFit="ObjectFit.Contain" />
+        </MudDrawerHeader>
+        <NavMenu />
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.False" Class="my-16 pt-16">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code{
+    bool _drawerOpen = true;
+    bool _darkMode = false;
+
+    void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    MudTheme VegelineTheme = new MudTheme()
+    {
+        Palette = new Palette()
+        {
+            Primary = new MudBlazor.Utilities.MudColor(Globals.PrimaryColorHex),
+            AppbarBackground = new MudBlazor.Utilities.MudColor(Globals.PrimaryColorHex),
+            Background = Colors.Grey.Lighten4,
+        },
+    };
+
+    private string getLoggedUserNameAndRoleStr(ClaimsPrincipal userPrincipal)
+    {
+        string name = userPrincipal.Identity.Name;
+
+        string role = userPrincipal.Claims.Where(x => x.Type == ClaimTypes.Role).Select(x => x.Value).FirstOrDefault();
+        string roleInSlovenian = UserRoleTranslation.ToSlovenian(role);
+
+        return ($"{name} ({roleInSlovenian})");
+    }
+}

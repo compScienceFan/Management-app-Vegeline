@@ -1,0 +1,136 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Tasks.History)]
+
+@inject TaskServiceImpl TaskService
+@inject IDialogService DialogService
+
+@using DB = Services.Shared.Database.Isuv
+
+@attribute [Authorize(Roles = "User")]
+
+<Component_MyPageLoader PageLoaded="@tasksLoaded" LoadingText="Poteka nalaganje zgodovine opravil"
+                        TooltipRefreshText="Osveži opravila" OnRefreshClicked="OnInitializedAsync">
+    <PageContent>
+        <Component_MyTable @ref="tableRef" Items="tasks" Filter="FilterFunc"
+                           Title="Končana opravila">
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.ModuleName)">Ime</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.CommandLine)">Ukaz</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.Started)" InitialDirection="SortDirection.Descending">Zagon</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.Ended - x.Started)">Čas izvajanja</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.Status)">Stanje</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DB.Task, object>(x => x.ReturnCode)">Koda</MudTableSortLabel></MudTh>
+                <MudTh>Uporabnik</MudTh>
+                <MudTh>Podrobnosti</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Ime">@context.ModuleName</MudTd>
+                @*<MudTd DataLabel="Ukaz">@context.CommandLine.Split(' ', 2)[1]</MudTd>*@
+                <MudTd DataLabel="Ukaz">
+                    <MudTooltip Text="Prikaži celoten ukaz">
+                        <MudButton EndIcon="@Icons.Filled.UnfoldMore" Style="text-transform:none" OnClick="@(() => ShowFullCommandDialog(context.CommandLine))">
+                            <MudText>@context.CommandLine.Split(' ')[1]</MudText>
+                        </MudButton>
+                    </MudTooltip>
+                </MudTd>
+                <MudTd DataLabel="Zagon">@context.Started?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Čas izvajanja">@GetRunningTime(context.Started, context.Ended)?.ToString(@"hh\:mm\:ss")</MudTd>
+                <MudTd DataLabel="Stanje">@context.Status</MudTd>
+                <MudTd DataLabel="Koda">@context.ReturnCode</MudTd>
+                <MudTd DataLabel="Uporabnik">@context.UserId</MudTd>
+                <MudTd DataLabel="Podrobnosti">
+                    <MudButtonGroup>
+                        @if (TaskService.LogFileExists(context.TaskId))
+                        {
+                            <MudTooltip Text="Vsebina log">
+                                <MudIconButton Icon="@Icons.Filled.LibraryBooks" Color="Color.Primary" OnClick="@(() => ShowLogFullContentDialog(context.TaskId))"></MudIconButton>
+                            </MudTooltip>
+                        }
+                        @if (TaskService.GetLogDetalis(context.TaskId).WarningCount > 0)
+                        {
+                            <MudTooltip Text="Opozorila">
+                                <MudIconButton Icon="@Icons.Filled.Warning" Color="Color.Warning" OnClick="@(() => ShowLogDetailsDialog(context.TaskId, LogType.Warning, "Podrobnosti o opozorilih"))"></MudIconButton>
+                            </MudTooltip>
+                        }
+                        @if (TaskService.GetLogDetalis(context.TaskId).ErrorCount > 0)
+                        {
+                            <MudTooltip Text="Napake">
+                                <MudIconButton Icon="@Icons.Filled.Error" Color="Color.Error" OnClick="@(() => ShowLogDetailsDialog(context.TaskId, LogType.Error, "Podrobnosti o napakah"))"></MudIconButton>
+                            </MudTooltip>
+                        }
+                    </MudButtonGroup>
+                </MudTd>
+            </RowTemplate>
+        </Component_MyTable>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code{
+    private bool tasksLoaded;
+    private List<DB.Task> tasks;
+    private Component_MyTable<DB.Task> tableRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        tasksLoaded = false;
+
+        var numOfTasks = await TaskService.HistoryCountAsync();
+        tasks = new();
+
+        if (numOfTasks > 0)
+        {
+            tasks = (await TaskService.GetTaskHistoryAsync(0, numOfTasks)).ToList();
+        }
+
+        tasksLoaded = true;
+    }
+
+    private bool FilterFunc(DB.Task task)
+    {
+        if (string.IsNullOrWhiteSpace(tableRef.SearchValue)) return true;
+
+        else if (task.ModuleName.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private async Task ShowFullCommandDialog(string command, string title = "Celoten ukaz")
+    {
+        var parameters = new DialogParameters { ["DataToDisplay"] = command };
+
+        var dialog = DialogService.Show<Dialog_FullContent>(title, parameters);
+        var result = await dialog.Result;
+    }
+
+    private async Task ShowLogFullContentDialog(Guid taskId, string title = "Vsebina log datoteke")
+    {
+        string logDataIn = await TaskService.GetLogFileAsync(taskId);
+
+        var parameters = new DialogParameters { ["DataToDisplay"] = logDataIn };
+
+        var dialog = DialogService.Show<Dialog_FullContent>(title, parameters);
+        var result = await dialog.Result;
+    }
+
+    private async Task ShowLogDetailsDialog(Guid taskId, LogType type, string title = "Podrobnosti o napakah in opozorilih")
+    {
+        LogDetails details = TaskService.GetLogDetalis(taskId);
+
+        DialogParameters parameters = type switch
+        {
+            LogType.Error => new DialogParameters { ["Details"] = details.Errors },
+            LogType.Warning => new DialogParameters { ["Details"] = details.Warnings },
+            _ => throw new ArgumentOutOfRangeException()
+        };
+
+        var dialog = DialogService.Show<Dialog_LogDetails>(title, parameters);
+        var result = await dialog.Result;
+    }
+
+    private TimeSpan? GetRunningTime(DateTime? started, DateTime? ended)
+    {
+        if (ended is null || started is null)
+            return null;
+        else
+            return ended - started;
+    }
+}

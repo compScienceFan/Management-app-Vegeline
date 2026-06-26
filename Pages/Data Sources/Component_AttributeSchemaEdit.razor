@@ -1,0 +1,30 @@
+﻿<MudGrid>
+    <MudItem lg="4" md="8" xs="12">
+        <MudTextField @bind-Value="SelectedColumn.DisplayName" Label="Ime za prikaz" Variant="Variant.Text" Immediate="true" Clearable="true"></MudTextField>
+    </MudItem>
+    <MudItem lg="4" md="8" xs="12">
+        <MudTextField @bind-Value="SelectedColumn.Group" Label="Skupina" Variant="Variant.Text" Immediate="true" Clearable="true"></MudTextField>
+    </MudItem>
+    <MudItem md="8" xs="12">
+        <MudTextField @bind-Value="SelectedColumn.Description" Lines="6" Label="Opis" Variant="Variant.Outlined" Immediate="true" Clearable="true"></MudTextField>
+    </MudItem>
+    <MudItem md="8" xs="12">
+        <MudTextField @bind-Value="SelectedColumn.HelpUri" Label="Uri za pomoč" Variant="Variant.Text" Immediate="true" Clearable="true"></MudTextField>
+    </MudItem>
+</MudGrid>
+<MudGrid>
+    <MudItem md="3" sm="6" xs="12">
+        <MudCheckBox @bind-Checked="SelectedColumn.DisplayAttribute" Label="Prikaži"></MudCheckBox>
+    </MudItem>
+    <MudItem md="3" sm="6" xs="12">
+        <MudCheckBox @bind-Checked="SelectedColumn.Visible" Label="Vidno"></MudCheckBox>
+    </MudItem>
+    <MudItem md="3" sm="6" xs="12">
+        <MudCheckBox @bind-Checked="SelectedColumn.ReadOnly" Label="Dovoli spreminjanje"></MudCheckBox>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Parameter]
+    public Isuv.Services.Shared.Models.Column SelectedColumn { get; set; }
+}

@@ -1,0 +1,30 @@
+﻿<MudDialog>
+    <DialogContent>
+        <MudContainer Style="@Globals.FixedHeightScrollStyle">
+            <MudSimpleTable Class="ma-1" Striped="true">
+                <thead>
+                    <tr>
+                        <th>Zap. št.</th>
+                        <th>Opis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Details.Count; i++)
+                    {
+                        <tr>
+                            <td>@(i+1)</td>
+                            <td>@Details[i]</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance MudDialog { get; set; }
+    [Parameter]
+    public List<string> Details { get; set; }
+}

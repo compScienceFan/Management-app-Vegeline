@@ -1,0 +1,204 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.DataSources.Overview)]
+
+@inject DataSourceServiceImpl sourceService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject TaskServiceImpl TaskService
+
+@implements IDisposable
+
+@attribute [Authorize(Roles = "User")]
+@attribute [Authorize(Roles = "Admin")]
+
+@using System.Timers;
+
+<MudOverlay @bind-Visible="overlayLoadingVisible" LightBackground="true" AutoClose="false">
+    <MudStack AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.body1">Poteka shranjevanje vira</MudText>
+        <MudProgressCircular Size="Size.Medium" Color="Color.Primary" Indeterminate="true" />
+    </MudStack>
+</MudOverlay>
+
+<Component_MyPageLoader PageLoaded="@sourcesLoaded" LoadingText="Poteka nalaganje podatkovnih virov"
+                        TooltipRefreshText="Osveži vire" OnRefreshClicked="OnInitializedAsync">
+    <ToolbarContent>
+        <MudTooltip Text="Nov vir">
+            <MudFab Icon="@Icons.Filled.Add" Class="ml-2" Color="Color.Primary" Size="Size.Medium" Link="@PageRoutes.DataSources.New" />
+        </MudTooltip>
+    </ToolbarContent>
+
+    <PageContent>
+        <Component_MyTable @ref="tableRef" Items="sources" Filter="FilterFunc"
+                           Title="Podatkovni viri">
+            <HeaderContent>
+                <MudTh>Akcije</MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.Name)" InitialDirection="SortDirection.Ascending">Ime</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.Description)">Opis</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.SourceType.ToString())">Vrsta</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.SourceConnectionType.ToString())">Vrsta povezave</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.TargetConnectionType.ToString())">Replikacija</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.RefreshSpan)">Osveževanje dni</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.IsValid)">Dosegljiv</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<DataSource, object>(x => x.Enabled)">Omogočen</MudTableSortLabel></MudTh>
+                <MudTh>Repliciraj</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Akcije">
+                    <MudButtonGroup>
+                        <MudTooltip Text="Odstrani vir">
+                            <MudIconButton Icon="@Icons.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveSource(context.Name))"></MudIconButton>
+                        </MudTooltip>
+                        <MudTooltip Text="Uredi vir">
+                            <MudIconButton Icon="@Icons.Filled.Edit" Color="Color.Primary" OnClick="@(() => EditSourceDialog(context.Name))"></MudIconButton>
+                        </MudTooltip>
+                    </MudButtonGroup>
+                </MudTd>
+                <MudTd DataLabel="Ime">@context.Name</MudTd>
+                <MudTd DataLabel="Opis">@context.Description</MudTd>
+                <MudTd DataLabel="Vrsta">@context.SourceType</MudTd>
+                <MudTd DataLabel="Povezava">@context.SourceConnectionType</MudTd>
+                <MudTd DataLabel="Replikacija">@context.TargetConnectionType</MudTd>
+                <MudTd DataLabel="Osveževanje">@context.RefreshSpan</MudTd>
+                <MudTd DataLabel="Dosegljiv"><MudIcon Icon="@(context.IsValid ? Icons.Filled.Check : Icons.Filled.Close)" Color="@(context.IsValid ? Color.Primary : Color.Error)"></MudIcon></MudTd>
+                <MudTd DataLabel="Omogočen">
+                    <MudTooltip Text="@(context.Enabled ? "Onemogoči" : "Omogoči")">
+                        <MudCheckBox T="bool" Color="Color.Primary" Checked="context.Enabled" CheckedChanged=@(() => OnCheckboxChanged(context))></MudCheckBox>
+                    </MudTooltip>
+                </MudTd>
+                <MudTd DataLabel="Repliciraj">
+                    @if (context.TargetConnectionType != ConnectionType.None)
+                    {
+                        if (context.ReplicationTaskId.HasValue)
+                        {
+                            <MudProgressCircular Color="Color.Info" Size="Size.Small" Indeterminate="true" />
+                        }
+                        else
+                        {
+                            <MudTooltip Text="Repliciraj">
+                                <MudIconButton Icon="@Icons.Filled.RepeatOn" Color="Color.Info" OnClick="@(() => ReplicateSource(context.Name))"></MudIconButton>
+                            </MudTooltip>
+                        }
+                    }
+                </MudTd>
+            </RowTemplate>
+        </Component_MyTable>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code{
+    private bool sourcesLoaded;
+    private List<DataSource> sources;
+    private Component_MyTable<DataSource> tableRef;
+
+    private Timer timer;
+
+    private bool overlayLoadingVisible = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        sourcesLoaded = false;
+
+        sources = (await sourceService.GetSourcesAsync(null)).ToList();
+
+        sourcesLoaded = true;
+
+        timer = new System.Timers.Timer(Globals.TimerPeriod);
+        timer.Elapsed += async (sender, e) => await HandleTimerCallback();
+        timer.Enabled = true;
+    }
+
+    public void Dispose()
+    {
+        timer?.Stop();
+        timer = null;
+    }
+
+    private bool FilterFunc(DataSource source)
+    {
+        if (string.IsNullOrWhiteSpace(tableRef.SearchValue)) return true;
+
+        else if (source.Name.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private async Task HandleTimerCallback()
+    {
+        // Check if any data source was in process of replication. Update the property if replication (task) has finished.
+        var sourcesThatWereReplicating = sources.Where(x => x.ReplicationTaskId.HasValue);
+
+        if (sourcesThatWereReplicating.Any())
+        {
+            bool changesFound = false;
+            var runningTasks = (await TaskService.GetRunningTasksAsync()).Select(x => x.Task.TaskId);
+
+            foreach (var source in sourcesThatWereReplicating)
+            {
+                if (!runningTasks.Contains(source.ReplicationTaskId.Value))
+                {
+                    source.ReplicationTaskId = null;
+                    changesFound = true;
+                }
+            }
+
+            if (changesFound)
+                await InvokeAsync(() => StateHasChanged());
+        }
+
+    }
+
+    private async void EditSourceDialog(string name, string title = "Urejanje vira")
+    {
+        var parameters = new DialogParameters { ["OriginalName"] = name };
+
+        var dialog = DialogService.Show<Dialog_EditDataSource>(title, parameters);
+        var result = await dialog.Result;
+
+        if (!result.Cancelled)
+        {
+            overlayLoadingVisible = true;
+            StateHasChanged();
+            await Task.Delay(1);
+
+            // Update in DB
+            DataSource sourceToUpdate = result.Data as DataSource;
+            var updatedSource = sourceService.ModifySource(name, sourceToUpdate);
+
+            // Update in model for view
+            var index = sources.FindIndex(x => x.Name == name);
+            sources[index] = updatedSource;
+
+            if (!updatedSource.IsValid)
+                Snackbar.Add("Posodobljeni vir je nedosegljiv", Severity.Info);
+
+            overlayLoadingVisible = false;
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveSource(string name)
+    {
+        // Remove in DB
+        sourceService.DeleteSource(name);
+
+        // Remove in model for view
+        sources.RemoveAll(x => x.Name == name);
+    }
+
+    private void OnCheckboxChanged(DataSource source)
+    {
+        // Update source.Enabled in DB
+        var sourceReturned = sourceService.EnableDataSource(source.Id, !source.Enabled);
+
+        // Update model for view
+        source.Enabled = sourceReturned.Enabled;
+    }
+
+    private void ReplicateSource(string name)
+    {
+        var taskId = sourceService.Replicate(name);
+
+        var source = sources.First(x => x.Name == name);
+        source.ReplicationTaskId = taskId.TaskId;
+    }
+}

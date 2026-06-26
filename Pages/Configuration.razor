@@ -1,0 +1,230 @@
+﻿@attribute [Microsoft.AspNetCore.Components.Route(PageRoutes.Home.Configuration)]
+
+@inject IsuvInstance IsuvInstance
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ISnackbar Snackbar
+
+@attribute [Authorize(Roles = "Admin")]
+
+<Component_MyPageLoader PageLoaded="@configLoaded" LoadingText="Poteka nalaganje konfiguracije"
+                        TooltipRefreshText="Osveži konfiguracijo" OnRefreshClicked="OnRefreshButtonClicked">
+    <ToolbarContent>
+        <MudTooltip Text="Shrani spremembe">
+            <MudFab Disabled="!validValues" Icon="@Icons.Filled.Save" Class="ml-2" Color="Color.Primary" Size="Size.Medium" OnClick="SaveChanges" />
+        </MudTooltip>
+    </ToolbarContent>
+    
+    <PageContent>
+        <MudAlert Class="mt-5" Severity="Severity.Warning">
+            Sprememba konfiguracije vpliva na obdelavo podatkov in
+            je v določenih primerih potrebno ponovno izvesti celoten cevovod obdelave nad vsemi podatki.
+            To zna trajati nekaj dni ali tednov, odvisno od količine podatkov!
+        </MudAlert>
+        <MudAlert Class="mt-1 mb-5" Severity="Severity.Warning">
+            Preden zapustite stran, shranite spremembe s pritiskom na zeleni gumb!
+        </MudAlert>
+
+        <MudForm @ref="formRef" IsValidChanged="((state) => validValues = state )">
+            <Component_MyTable @ref="tableRef" Items="configs" Filter="FilterFunc"
+                               Title="Nastavitve" SearchName="ime ali vrednost">
+                <HeaderContent>
+                    <MudTh><MudTableSortLabel SortBy="new Func<MyConfig, object>(x => x.Name)" InitialDirection="SortDirection.Ascending">Ime</MudTableSortLabel></MudTh>
+                    <MudTh><MudTableSortLabel SortBy="new Func<MyConfig, object>(x => x.Value_DecimalDot)">Vrednost</MudTableSortLabel></MudTh>
+                    <MudTh>Opis</MudTh>
+                    <MudTh><MudTableSortLabel SortBy="new Func<MyConfig, object>(x => x.IsDeprecated)">Zastarelo</MudTableSortLabel></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Ime">
+                        <MudText Color="@context.GetTextColor">@context.Name</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Vrednost">
+                        @if (context.ChoicesForValue.Count == 0)
+                        {
+                            <MudTextField T="string" Variant="Variant.Text"
+                                          Value="context.Value_DecimalComma" ValueChanged="@((val) => OnConfigValueChanged(val, context))"
+                                          Clearable="true" Immediate="true" Validation="new Func<string, string>(ConfigValueValidation)" />
+                        }
+                        else
+                        {
+                            <MudSelect T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                       Validation="new Func<string, string>(ConfigValueValidation)" Value="context.Value_DecimalComma" ValueChanged="@((val) => OnConfigValueChanged(val, context))">
+                                @foreach (var option in context.ChoicesForValue)
+                                {
+                                    <MudSelectItem Value="option">@option</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Opis">
+                        <MudContainer Style="@Globals.FixedHeightScrollStyle_small">@context.Description</MudContainer>
+                    </MudTd>
+                    <MudTd DataLabel="Zastarelo">
+                        @if (context.IsDeprecated)
+                        {
+                            <MudIcon Icon="@Icons.Filled.WarningAmber" Color="Color.Warning" />
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </Component_MyTable>
+        </MudForm>
+    </PageContent>
+</Component_MyPageLoader>
+
+@code {
+    private bool configLoaded;
+    private List<MyConfig> configs;
+    private string userUid;
+    private MyConfig lastChangedConfig;
+
+    private static string[] decimalTypes = new[] { "Double", "Float" };
+
+    private Component_MyTable<MyConfig> tableRef;
+    private MudForm formRef;
+    private bool validValues;
+    [Inject] private IDialogService DialogService { get; set; }
+
+    private class MyConfig
+    {
+        public MyConfig(ConfigurationItem config)
+        {
+            Name = config.Name;
+            Value_DecimalDot = value_original = config.Value;
+            IsDeprecated = config.IsDeprecated;
+            Description = config.Description;
+
+            Type = config.Type;
+            ChoicesForValue = config.Values;
+            if (ChoicesForValue.Count > 0 && decimalTypes.Contains(Type))
+            {
+                for(int i = 0; i < ChoicesForValue.Count; i++)
+                    ChoicesForValue[i] = ChoicesForValue[i].Replace('.', ',');
+            }
+        }
+
+        public string Name { get; }
+        private string value_original;
+        public string Value_DecimalDot { get; set; }
+        public string Value_DecimalComma
+        {
+            get
+            {
+                if (decimalTypes.Contains(Type))
+                    return Value_DecimalDot.Replace('.', ',');
+                else
+                    return Value_DecimalDot;
+            }
+            set
+            {
+                if (decimalTypes.Contains(Type))
+                    Value_DecimalDot = value.Replace(',', '.');
+                else
+                    Value_DecimalDot = value;
+            }
+        }
+        public IList<string> ChoicesForValue { get; }
+        public bool IsDeprecated { get; }
+        public string Description { get; }
+        public string Type { get; }
+
+        public static string InvalidValueText = "Vrednost ni validna!";
+        public bool IsModified { get => !String.Equals(value_original, Value_DecimalDot); }
+        public Color GetTextColor
+        {
+            get
+            {
+                if (IsModified) return Color.Warning;
+                else return Color.Inherit;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        configLoaded = false;
+        validValues = true;
+
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        userUid = IsuvInstance.IdentityStore.GetUsers().Where(x => x.FullName == authState.User.Identity.Name).First().Uid;
+
+        var configsReadOnly = IsuvInstance.GetConfiguration();
+        configs = new();
+        foreach(var config in configsReadOnly) configs.Add(new(config));
+
+        configLoaded = true;
+    }
+
+    private async Task OnRefreshButtonClicked()
+    {
+        if (configs.Any(x => x.IsModified))
+        {
+            var result = await ShowWarningForUnsavedChanges();
+
+            if (!result.HasValue) return; // cancel
+            else if(result.Value == true) await SaveChanges(); // yes (save)
+            else await OnInitializedAsync(); // no (discard)
+        }
+        else
+            await OnInitializedAsync();
+    }
+
+    private async Task<bool?> ShowWarningForUnsavedChanges()
+    {
+        bool? result = await DialogService.ShowMessageBox(
+                title: "Opozorilo!",
+                message: "Spremembe konfiguracije niso shranjene.",
+                yesText: formRef.IsValid ? "Shrani spremembe" : null,
+                noText: "Zavrži spremembe",
+                cancelText: "Prekliči",
+                options: new() { MaxWidth = MaxWidth.Small });
+
+        return result;
+    }
+
+    private bool FilterFunc(MyConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(tableRef.SearchValue)) return true;
+
+        else if (config.Name.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+        else if (config.Value_DecimalDot.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+        else if (config.Value_DecimalComma.Contains(tableRef.SearchValue, StringComparison.OrdinalIgnoreCase)) return true;
+
+        else return false;
+    }
+
+    private void OnConfigValueChanged(string updatedValue, MyConfig configToUpdate)
+    {
+        configToUpdate.Value_DecimalComma = updatedValue;
+        lastChangedConfig = configToUpdate;
+    }
+
+    private string ConfigValueValidation(string val)
+    {
+        if (lastChangedConfig is null) return null; // need to check it first (in case user clicks on field and clicks away without changing anything)
+        else if (IsuvInstance.ValidateConfigValue(lastChangedConfig.Name, val)) return null;
+        else return MyConfig.InvalidValueText;
+    }
+
+    private async Task SaveChanges()
+    {
+        if (formRef.IsValid)
+        {
+            var nameValuePairs = configs.ToDictionary(x => x.Name, x => x.Value_DecimalDot);
+
+            try
+            {
+                IsuvInstance.SetConfigurationValues(userUid, nameValuePairs);
+                await OnInitializedAsync();
+                Snackbar.Add("Spremembe shranjene!", Severity.Success);
+            }
+            catch (Exception exc)
+            {
+                IsuvInstance.WriteLog(LogType.Error, exc.Message);
+                Snackbar.Add("Pri shranjevanju je prišlo do napake!", Severity.Error);
+            }
+        }
+        else
+        {
+            Snackbar.Add("Spremembe niso validne!", Severity.Error);
+        }
+    }
+}
